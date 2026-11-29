@@ -44,9 +44,9 @@
 \usetikzlibrary{decorations.pathreplacing}
 
 % --- References (hyperref avant cleveref) ---
-\usepackage{xr-hyper}   % cross-references to the Supplementary Material
 \usepackage{hyperref}
 \usepackage{cleveref}
+\usepackage{xr-hyper}
 
 \crefname{algocf}{algorithm}{algorithms}
 \Crefname{algocf}{Algorithm}{Algorithms}
@@ -63,7 +63,7 @@
 \newcommand{\BitSets}{\texttt{BitSets}\xspace}
 \newcommand{\Bits}{\texttt{Bits}\xspace}
 
-\externaldocument{supp_info}
+\externaldocument[S-]{supp_info}[supp_info.pdf]
 
 \begin{document}
 \modulolinenumbers[5]
