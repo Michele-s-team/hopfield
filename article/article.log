@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  29 NOV 2026 15:05
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  29 NOV 2026 15:27
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1070,7 +1070,7 @@ LaTeX Font Warning: Font shape `U/stmry/b/n' in size <10.49995> not available
 LaTeX Font Warning: Font shape `U/stmry/b/n' in size <7.5> not available
 (Font)              size <7> substituted on input line 60.
 
-<pictures/spins_Bits.pdf, id=163, page=1, 168.63pt x 102.3825pt>
+<pictures/spins_Bits.pdf, id=171, page=1, 168.63pt x 102.3825pt>
 File: pictures/spins_Bits.pdf Graphic file (type pdf)
 <use pictures/spins_Bits.pdf, page 1>
 Package pdftex.def Info: pictures/spins_Bits.pdf , page1 used on input line 83.
@@ -1084,7 +1084,7 @@ Underfull \hbox (badness 10000) in paragraph at lines 76--164
 
  []
 
-<pictures/random_number.pdf, id=169, 258.9675pt x 284.06125pt>
+<pictures/random_number.pdf, id=177, 258.9675pt x 284.06125pt>
 File: pictures/random_number.pdf Graphic file (type pdf)
 <use pictures/random_number.pdf>
 Package pdftex.def Info: pictures/random_number.pdf  used on input line 172.
@@ -1104,75 +1104,83 @@ LaTeX Warning: Reference `alg:Hopfield_bitwise' on page 1 undefined on input lin
 
 LaTeX Warning: Reference `alg:Hopfield_bitwise_overlaps' on page 1 undefined on input line 330.
 
-) (./Results.tex [6]
-<pictures/reconstruction_error_vs_alpha_multiN.pdf, id=258, 254.14949pt x 210.7875pt>
-File: pictures/reconstruction_error_vs_alpha_multiN.pdf Graphic file (type pdf)
-<use pictures/reconstruction_error_vs_alpha_multiN.pdf>
-Package pdftex.def Info: pictures/reconstruction_error_vs_alpha_multiN.pdf  used on input line 18.
-(pdftex.def)             Requested size: 246.0pt x 204.03264pt.
-<pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf, id=260, 621.62868pt x 382.0925pt>
-File: pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf Graphic file (type pdf)
-<use pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf>
-Package pdftex.def Info: pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf  used on input line 30.
-(pdftex.def)             Requested size: 246.0pt x 151.20764pt.
+) (./Results.tex
+<pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf, id=258, 377.18246pt x 271.0125pt>
+File: pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf Graphic file (type pdf)
+<use pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf>
+Package pdftex.def Info: pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf  used on input line 19.
+(pdftex.def)             Requested size: 120.54135pt x 86.60997pt.
+<pictures/ratio_loop_bits_alpha_rho_beta10.pdf, id=259, 377.18246pt x 271.0125pt>
+File: pictures/ratio_loop_bits_alpha_rho_beta10.pdf Graphic file (type pdf)
+<use pictures/ratio_loop_bits_alpha_rho_beta10.pdf>
+Package pdftex.def Info: pictures/ratio_loop_bits_alpha_rho_beta10.pdf  used on input line 25.
+(pdftex.def)             Requested size: 120.54135pt x 86.60997pt.
+ [6]
+<pictures/speedup_best_indep_vs_beta_alpha.pdf, id=266, 274.626pt x 218.2668pt>
+File: pictures/speedup_best_indep_vs_beta_alpha.pdf Graphic file (type pdf)
+<use pictures/speedup_best_indep_vs_beta_alpha.pdf>
+Package pdftex.def Info: pictures/speedup_best_indep_vs_beta_alpha.pdf  used on input line 40.
+(pdftex.def)             Requested size: 246.0pt x 195.5124pt.
+<pictures/speedup_best_indep_vs_beta_N.pdf, id=267, 274.626pt x 218.2668pt>
+File: pictures/speedup_best_indep_vs_beta_N.pdf Graphic file (type pdf)
+<use pictures/speedup_best_indep_vs_beta_N.pdf>
+Package pdftex.def Info: pictures/speedup_best_indep_vs_beta_N.pdf  used on input line 51.
+(pdftex.def)             Requested size: 246.0pt x 195.5124pt.
+File: pictures/speedup_best_indep_vs_beta_alpha.pdf Graphic file (type pdf)
+<use pictures/speedup_best_indep_vs_beta_alpha.pdf>
+Package pdftex.def Info: pictures/speedup_best_indep_vs_beta_alpha.pdf  used on input line 61.
+(pdftex.def)             Requested size: 246.0pt x 195.5124pt.
+ [7 <./pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf> <./pictures/ratio_loop_bits_alpha_rho_beta10.pdf>]
+
+LaTeX Warning: A float is stuck (cannot be placed) on input line 67.
 
 
-LaTeX Warning: Reference `fig:mu_star_all_replica' on page 1 undefined on input line 36.
-
-
-LaTeX Warning: Reference `fig:evolution_ising' on page 1 undefined on input line 37.
-
-<pictures/mean_overlap_N1024_beta=5.0.pdf, id=262, 591.745pt x 326.4446pt>
-File: pictures/mean_overlap_N1024_beta=5.0.pdf Graphic file (type pdf)
-<use pictures/mean_overlap_N1024_beta=5.0.pdf>
-Package pdftex.def Info: pictures/mean_overlap_N1024_beta=5.0.pdf  used on input line 42.
-(pdftex.def)             Requested size: 246.0pt x 135.71107pt.
-[7 <./pictures/reconstruction_error_vs_alpha_multiN.pdf> <./pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf>]
-
-LaTeX Warning: A float is stuck (cannot be placed) on input line 48.
-
-
-LaTeX Warning: A float is stuck (cannot be placed) on input line 48.
+LaTeX Warning: A float is stuck (cannot be placed) on input line 67.
 
 
 Class revtex4-2 Warning: Deferred float stuck during \clearpage processing.
 
+[8 <./pictures/speedup_best_indep_vs_beta_alpha.pdf> <./pictures/speedup_best_indep_vs_beta_N.pdf>]
 
-LaTeX Warning: Reference `alg:Hopfield_bitwise' on page 1 undefined on input line 51.
-
-<pictures/speedup_curves_hopfield.pdf, id=355, 289.08pt x 231.26399pt>
-File: pictures/speedup_curves_hopfield.pdf Graphic file (type pdf)
-<use pictures/speedup_curves_hopfield.pdf>
-Package pdftex.def Info: pictures/speedup_curves_hopfield.pdf  used on input line 69.
-(pdftex.def)             Requested size: 142.8017pt x 114.24135pt.
-<pictures/time_normalized_hopfield.pdf, id=356, 289.08pt x 231.26399pt>
-File: pictures/time_normalized_hopfield.pdf Graphic file (type pdf)
-<use pictures/time_normalized_hopfield.pdf>
-Package pdftex.def Info: pictures/time_normalized_hopfield.pdf  used on input line 75.
-(pdftex.def)             Requested size: 142.8017pt x 114.24135pt.
-<pictures/time_total_vs_N_hopfield.pdf, id=357, 574.64688pt x 216.81pt>
-File: pictures/time_total_vs_N_hopfield.pdf Graphic file (type pdf)
-<use pictures/time_total_vs_N_hopfield.pdf>
-Package pdftex.def Info: pictures/time_total_vs_N_hopfield.pdf  used on input line 84.
-(pdftex.def)             Requested size: 267.15543pt x 100.79575pt.
-<pictures/speedup_curves_by_alpha_hopfield.pdf, id=358, 289.08pt x 231.26399pt>
-File: pictures/speedup_curves_by_alpha_hopfield.pdf Graphic file (type pdf)
-<use pictures/speedup_curves_by_alpha_hopfield.pdf>
-Package pdftex.def Info: pictures/speedup_curves_by_alpha_hopfield.pdf  used on input line 93.
-(pdftex.def)             Requested size: 142.8017pt x 114.24135pt.
-<pictures/time_normalized_by_alpha_hopfield.pdf, id=359, 574.64688pt x 216.81pt>
-File: pictures/time_normalized_by_alpha_hopfield.pdf Graphic file (type pdf)
-<use pictures/time_normalized_by_alpha_hopfield.pdf>
-Package pdftex.def Info: pictures/time_normalized_by_alpha_hopfield.pdf  used on input line 103.
-(pdftex.def)             Requested size: 267.15543pt x 100.79575pt.
-) [8 <./pictures/mean_overlap_N1024_beta=5.0.pdf>]
-
-Class revtex4-2 Warning: Dequeueing of floats stalled.
+LaTeX Warning: Reference `fig:speedup_hopfield' on page 1 undefined on input line 69.
 
 
-LaTeX Warning: A float is stuck (cannot be placed) on input line 100.
+LaTeX Warning: Reference `alg:Hopfield_bitwise' on page 1 undefined on input line 69.
 
-[9 <./pictures/speedup_curves_hopfield.pdf> <./pictures/time_normalized_hopfield.pdf> <./pictures/time_total_vs_N_hopfield.pdf> <./pictures/speedup_curves_by_alpha_hopfield.pdf> <./pictures/time_normalized_by_alpha_hopfield.pdf>] (./conclusion.tex
+
+LaTeX Warning: Hyper reference `fig:sweep_time_vs_N_hopfield' on page 9 undefined on input line 70.
+
+
+LaTeX Warning: Reference `sub@fig:sweep_time_vs_N_hopfield' on page 9 undefined on input line 70.
+
+<pictures/reconstruction_error_vs_alpha_multiN.pdf, id=395, 254.14949pt x 210.7875pt>
+File: pictures/reconstruction_error_vs_alpha_multiN.pdf Graphic file (type pdf)
+<use pictures/reconstruction_error_vs_alpha_multiN.pdf>
+Package pdftex.def Info: pictures/reconstruction_error_vs_alpha_multiN.pdf  used on input line 88.
+(pdftex.def)             Requested size: 246.0pt x 204.03264pt.
+[9 <./pictures/reconstruction_error_vs_alpha_multiN.pdf>]
+File: pictures/reconstruction_error_vs_alpha_multiN.pdf Graphic file (type pdf)
+<use pictures/reconstruction_error_vs_alpha_multiN.pdf>
+Package pdftex.def Info: pictures/reconstruction_error_vs_alpha_multiN.pdf  used on input line 98.
+(pdftex.def)             Requested size: 246.0pt x 204.03264pt.
+<pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf, id=443, 621.62868pt x 382.0925pt>
+File: pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf Graphic file (type pdf)
+<use pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf>
+Package pdftex.def Info: pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf  used on input line 109.
+(pdftex.def)             Requested size: 246.0pt x 151.20764pt.
+
+
+LaTeX Warning: Reference `fig:mu_star_all_replica' on page 1 undefined on input line 115.
+
+
+LaTeX Warning: Reference `fig:evolution_ising' on page 1 undefined on input line 116.
+
+<pictures/mean_overlap_N1024_beta=5.0.pdf, id=445, 591.745pt x 326.4446pt>
+File: pictures/mean_overlap_N1024_beta=5.0.pdf Graphic file (type pdf)
+<use pictures/mean_overlap_N1024_beta=5.0.pdf>
+Package pdftex.def Info: pictures/mean_overlap_N1024_beta=5.0.pdf  used on input line 121.
+(pdftex.def)             Requested size: 246.0pt x 135.71107pt.
+) (./conclusion.tex
 
 LaTeX Warning: Reference `fig:phase_diagram_ising' on page 1 undefined on input line 7.
 
@@ -1185,7 +1193,7 @@ LaTeX Warning: Reference `fig:evolution_ising' on page 1 undefined on input line
 
 LaTeX Warning: Reference `fig:mu_star_all_replica' on page 1 undefined on input line 7.
 
-) (./article.bbl
+) (./article.bbl [10 <./pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf> <./pictures/mean_overlap_N1024_beta=5.0.pdf>]
 Underfull \hbox (badness 4634) in paragraph at lines 54--55
  []\T1/lmr/m/n/9 (+20) The Royal Swedish Academy of Sci-ences, Press
  []
@@ -1210,11 +1218,11 @@ Underfull \hbox (badness 10000) in paragraph at lines 72--73
  \T1/lmr/m/n/9 (+20) tional Academy of Sci-ences \T1/lmr/bx/n/9 (+20) 81\T1/lmr/m/n/9 (+20) , 3088 (1984)[],
  []
 
-[10]
+[11]
 LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 129.
  (/usr/share/texmf/tex/latex/lm/ts1lmr.fd
 File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
-)) [11{/usr/share/texmf/fonts/enc/dvips/lm/lm-ts1.enc}] (./article.aux)
+)) [12{/usr/share/texmf/fonts/enc/dvips/lm/lm-ts1.enc}] (./article.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-22>
@@ -1231,21 +1239,21 @@ LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 LaTeX Warning: There were undefined references.
 
 Package rerunfilecheck Info: File `article.out' has not changed.
-(rerunfilecheck)             Checksum: F726566DF5BFF11D011C293A53230066;4102.
+(rerunfilecheck)             Checksum: 72AEAB75C44FE561768A0F04A3AF5F27;4687.
  ) 
 Here is how much of TeX's memory you used:
- 38557 strings out of 476106
- 757050 string characters out of 5793933
+ 38552 strings out of 476106
+ 756649 string characters out of 5793933
  1969975 words of memory out of 5000000
- 59606 multiletter control sequences out of 15000+600000
- 676794 words of font info for 267 fonts, out of 8000000 for 9000
+ 59598 multiletter control sequences out of 15000+600000
+ 676622 words of font info for 265 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
- 84i,21n,87p,2354b,1210s stack positions out of 10000i,1000n,20000p,200000b,200000s
-</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx9.pfb></usr/share/texmf/fonts/type1/public/lm/lmex10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi5.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi6.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi9.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr5.pfb></usr/share/texmf/fonts/type1/public/lm/lmr6.pfb></usr/share/texmf/fonts/type1/public/lm/lmr7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr9.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmri9.pfb></usr/share/texmf/fonts/type1/public/lm/lmss8.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy7.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy9.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt10.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb>
-Output written on article.pdf (11 pages, 4418377 bytes).
+ 84i,21n,87p,2354b,1216s stack positions out of 10000i,1000n,20000p,200000b,200000s
+</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmbx9.pfb></usr/share/texmf/fonts/type1/public/lm/lmex10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi12.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi5.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi6.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi7.pfb></usr/share/texmf/fonts/type1/public/lm/lmmi9.pfb></usr/share/texmf/fonts/type1/public/lm/lmr10.pfb></usr/share/texmf/fonts/type1/public/lm/lmr5.pfb></usr/share/texmf/fonts/type1/public/lm/lmr6.pfb></usr/share/texmf/fonts/type1/public/lm/lmr7.pfb></usr/share/texmf/fonts/type1/public/lm/lmr9.pfb></usr/share/texmf/fonts/type1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmri9.pfb></usr/share/texmf/fonts/type1/public/lm/lmss8.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy7.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy9.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt10.pfb></usr/share/texmf/fonts/type1/public/lm/lmtt9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb>
+Output written on article.pdf (12 pages, 4256593 bytes).
 PDF statistics:
- 819 PDF objects out of 1000 (max. 8388607)
- 615 compressed objects within 7 object streams
- 88 named destinations out of 1000 (max. 500000)
- 62671 words of extra memory for PDF output out of 74296 (max. 10000000)
+ 757 PDF objects out of 1000 (max. 8388607)
+ 586 compressed objects within 6 object streams
+ 95 named destinations out of 1000 (max. 500000)
+ 62682 words of extra memory for PDF output out of 74296 (max. 10000000)
 
