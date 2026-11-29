@@ -294,7 +294,7 @@ def heatmap_ratio(df, zcol, name, label, title, outdir, curve=True, center=1.0):
         if side.min() != side.max() and cell_boundary(
                 ax, side, color="crimson", lw=2.0, zorder=6, ls="--"):
             handles.append(Line2D([], [], color="crimson", lw=2.0,
-                                  label=r"$\rho=(2/3)*\alpha+1/2$"))
+                                  label=r"$\rho=(5/6)*\alpha+1/2$"))
 
     if handles:
         ax.legend(handles=handles, loc="upper right",
