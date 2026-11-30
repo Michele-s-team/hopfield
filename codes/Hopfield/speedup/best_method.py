@@ -39,12 +39,12 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.colors import FuncNorm
 
-N_DEFAULT = 32 * 32
+N = 32 * 32
 
 # Plot range (inclusive). None = no restriction.
 #   e.g. ALPHA_RANGE = (0.05, 0.3)    RHO_RANGE = (0.5, 1.0)
-ALPHA_RANGE = (0.05, 0.35)
-RHO_RANGE = (0.5, 0.8)
+ALPHA_RANGE = (0.05, 0.6)
+RHO_RANGE = (0.5, 1)
 KEY = ["N", "rho", "alpha", "beta"]
 PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$"}
 
@@ -237,7 +237,7 @@ def cell_boundary(ax, cls, **kw):
 
 # --------------------------------------------------------------------------- plot
 
-def heatmap_ratio(df, zcol, name, label, title, outdir, curve=True, center=1.0):
+def heatmap_ratio(df, zcol, beta, name, label, title, outdir, curve=True, center=1.0):
     x, y = "rho", "alpha"
     piv = make_pivot(df, x, y, zcol)
     Z = piv.values
@@ -290,11 +290,42 @@ def heatmap_ratio(df, zcol, name, label, title, outdir, curve=True, center=1.0):
                               label=rf"$Z={center:g}$"))
 
     if curve:
-        side = np.where((5/6)*Y[:, None] <= (X - 0.5)[None, :] + 1e-9, 1.0, 0.0)
-        if side.min() != side.max() and cell_boundary(
-                ax, side, color="crimson", lw=2.0, zorder=6, ls="--"):
-            handles.append(Line2D([], [], color="crimson", lw=2.0,
-                                  label=r"$\rho=(5/6)*\alpha+1/2$"))
+
+        rho   = X[None, :]
+        alpha = Y[:, None] 
+        P = alpha * N
+
+        side1 = np.where(rho >= alpha + 0.5, 1.0, 0.0)
+
+        '''if side1.min() != side1.max() and cell_boundary(
+                ax, side1, color="red", lw=2.0, zorder=6, ls=":"):
+            handles.append(Line2D([], [], color="red", lw=2.0,
+                                  label=r"$\rho=\alpha+1/2$"))
+        '''
+
+        c1 = np.log2(P)
+        c2 = np.log2(P) 
+        c4 = 3    # = 0 pour rho = 1
+        c3 = np.log2(N)   
+
+        Pesc=np.exp(-2 * beta * alpha * rho * (N-1))
+
+        #side2 = np.where(rho * (c1+c2) >= c2 + alpha * (c3 + c4) , 1.0, 0.0)
+
+        c_j  = np.log2(P)           # c1 = c2
+        c_mu = np.log2(N)           # boucle de calcul sur mu
+        c_u  = 3                    # boucle de mise à jour (constante)
+        c_es = c_u                  # boucle sur mu de la branche escape (à vérifier)
+
+        T_neigh = (1 - Pesc) * rho * c_j
+        T_over  = (1 - Pesc) * ((1 - rho) * c_j + alpha * (c_mu + c_u)) + Pesc * alpha * c_es
+
+        side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
+
+        if side2.min() != side2.max() and cell_boundary(
+            ax, side2, color="green", lw=2.0, zorder=6, ls="--"):
+            handles.append(Line2D([], [], color="green", lw=2.0,
+                                label=r"theoretical condition"))
 
     if handles:
         ax.legend(handles=handles, loc="upper right",
@@ -410,8 +441,8 @@ def process_kind(kind, given, a):
     Nt = rf"$N={a.N_fixed:g}$"
     ok = False
 
-    for b in betas:
-        sub = select(N_sel, {"beta": b})
+    for beta in betas:
+        sub = select(N_sel, {"beta": beta})
 
         # Summary of the initialisation cost for this beta.
         msg = []
@@ -422,12 +453,12 @@ def process_kind(kind, given, a):
                 msg.append(f"{m}: init/t(Smax) median {100*fr.median():.2f}% "
                            f"max {100*fr.max():.2f}%, S for <1% up to {s1.max():.0f}")
         if msg:
-            print(f"  beta={b:g} | " + " | ".join(msg))
+            print(f"  beta={beta:g} | " + " | ".join(msg))
 
-        name = f"ratio_loop_{kind}_alpha_rho_beta{b:g}"
+        name = f"ratio_loop_{kind}_alpha_rho_beta{beta:g}"
         try:
-            ok |= bool(heatmap_ratio(sub, "ratio_loop", name, label,
-                                     rf"{Nt}, $\beta={b:g}$", outdir,
+            ok |= bool(heatmap_ratio(sub, "ratio_loop", beta, name, label,
+                                     rf"{Nt}, $\beta={beta:g}$", outdir,
                                      curve=not a.no_curve))
         except Exception as e:
             print(f"  [error] {name}: {e}", file=sys.stderr)
@@ -444,7 +475,7 @@ def main():
     ap.add_argument("--indep", nargs="*", default=None, help="CSV file(s) speedup_nobits_indep")
     ap.add_argument("--shared", nargs="*", default=None, help="CSV file(s) speedup_nobits_shared")
     ap.add_argument("--stat", default="median", choices=["median", "mean"])
-    ap.add_argument("--N-fixed", type=float, default=N_DEFAULT)
+    ap.add_argument("--N-fixed", type=float, default=N)
     ap.add_argument("--betas", nargs="*", type=float,
                     help="Betas to plot (default: all betas found)")
     ap.add_argument("--min-points", type=int, default=3,

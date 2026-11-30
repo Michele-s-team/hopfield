@@ -29,8 +29,6 @@ using namespace std;
 #include "ising_bits.hpp"
 #include <sys/stat.h> // for mkdir
 
-BitSet BitSet_one; // really strange that we need to define this for the operator -= of BitSet 
-
 //  compile on mac, without optimization:
 //  clear; clear;  g++ main.cpp src/*.cpp -llapack -lgsl -lcblas -lm -O0 -Wno-deprecated -I/Users/michelecastellana/Documents/office_stuff/work/stages/stage_bastien_dumont_2026/hopfield/codes/include -I/usr/local/include/gsl/ -o main.o -Wall -DHAVE_INLINE
 
@@ -109,7 +107,7 @@ int main() {
     gsl_rng_set(ran, 123);
 
     // ── Lattice sizes ──────────────────────────────
-    vector<int> N_vals = {30*30, 50*50, 80*80, 100*100, 150*150, 200*200};
+    vector<int> N_vals = {128*128};
 
     for (int N_spins : N_vals) {
 

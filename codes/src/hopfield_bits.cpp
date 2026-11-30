@@ -415,6 +415,49 @@ void HopfieldBits::compute_escapes(vector<int>& max_escape_threshold, bool talk)
     }
   }
 
+
+// Recompute Shifted_Overlaps from the current spin state and compare it
+// against the values maintained incrementally during the sweep loop.
+// Returns true if everything is consistent, false at the first mismatch
+// found (which is also printed).
+bool HopfieldBits::check_shifted_overlaps_consistency(int sweep, int step) {
+
+    bool ok = true;
+    Bits eq_mask;
+
+    for (int mu = 0; mu < P; mu++) {
+
+        UnsignedInt fresh(2 * N);
+        Bits c_ij;
+
+        fresh.SetAll(0);
+
+        for (int spin = 0; spin < N; spin++) {
+            c_ij = ~(Patterns[spin * P + mu] ^ Bits_Spins_Set[spin]);
+            fresh += &c_ij;
+        }
+        fresh.MultiplyByTwoTo();
+
+        eq_mask = fresh == Shifted_Overlaps[mu];
+
+        if (!eq_mask.equal(Bits_one)) {  // not all 64 bits set -> at least one replica diverges
+
+            unsigned long long mismatches = ~eq_mask.Get();  // bit set to 1 = replica in disagreement
+
+            cout << "[MISMATCH] sweep=" << sweep
+                 << " step=" << step
+                 << " mu=" << mu
+                 << "  disagreeing replicas (mask)=0x" << hex << mismatches << dec
+                 << endl;
+
+            ok = false;
+        }
+    }
+
+    return ok;
+}
+
+
 // Dispatches to the fastest sweep variant depending on the mean density
 // of the interaction graph, compared against the pattern-loading ratio
 // alpha = P/N (see report theory: overlap formulation pays off once
@@ -425,7 +468,7 @@ void HopfieldBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, 
     double mean_degree  = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
     double rho = mean_degree / (N-1);
 
-    if (alpha + 0.5 <= rho) {
+    if ((5.0/6.0) * alpha + 0.5 <= rho) {
         // Dense graph: overlap formulation over non-neighbors is cheaper
         runSweeps_overlaps(ran, save, freq, burn_in);
     } else {
@@ -543,47 +586,6 @@ void HopfieldBits::runSweeps_neighbors(gsl_rng* ran, bool save, double freq, int
     }
 
     if (talk) cout << endl;
-}
-
-// Recompute Shifted_Overlaps from the current spin state and compare it
-// against the values maintained incrementally during the sweep loop.
-// Returns true if everything is consistent, false at the first mismatch
-// found (which is also printed).
-bool HopfieldBits::check_shifted_overlaps_consistency(int sweep, int step) {
-
-    bool ok = true;
-    Bits eq_mask;
-
-    for (int mu = 0; mu < P; mu++) {
-
-        UnsignedInt fresh(2 * N);
-        Bits c_ij;
-
-        fresh.SetAll(0);
-
-        for (int spin = 0; spin < N; spin++) {
-            c_ij = ~(Patterns[spin * P + mu] ^ Bits_Spins_Set[spin]);
-            fresh += &c_ij;
-        }
-        fresh.MultiplyByTwoTo();
-
-        eq_mask = fresh == Shifted_Overlaps[mu];
-
-        if (!eq_mask.equal(Bits_one)) {  // not all 64 bits set -> at least one replica diverges
-
-            unsigned long long mismatches = ~eq_mask.Get();  // bit set to 1 = replica in disagreement
-
-            cout << "[MISMATCH] sweep=" << sweep
-                 << " step=" << step
-                 << " mu=" << mu
-                 << "  disagreeing replicas (mask)=0x" << hex << mismatches << dec
-                 << endl;
-
-            ok = false;
-        }
-    }
-
-    return ok;
 }
 
 // Runs Monte Carlo sweeps on 64 parallel Hopfield network instances using a
@@ -1007,6 +1009,7 @@ void HopfieldBits::runSweeps_pure_overlaps(gsl_rng* ran, bool save, double freq,
 
     if (talk) cout << "\nEscape ratio: " << escape_ratio << " %\n";
 }
+
 
 void HopfieldBits::runSweeps_neighbors_DEBUG(gsl_rng* ran, bool save, double freq, int burn_in) {
     using namespace std::chrono;
