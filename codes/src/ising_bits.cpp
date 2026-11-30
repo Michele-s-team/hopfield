@@ -170,7 +170,7 @@ void IsingBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, boo
             Bits_Spin_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
     cout << "\n";
 }
