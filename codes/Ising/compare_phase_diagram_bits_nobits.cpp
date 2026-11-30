@@ -39,7 +39,7 @@ void make_dir(const string& path) {
 
 int main() {
 
-    int N_sweeps = 1 << 16;
+    int N_sweeps=1;
 
 
     // ── Temperature range ─────────────────────────
@@ -179,7 +179,7 @@ int main() {
 
             exp_sweeps = max(exp_base, min(exp_max, exp_sweeps));
 
-            N_sweeps = 1 << exp_sweeps + 1;
+            N_sweeps = 1 << (exp_sweeps + 1);
 
             bits.setNSweeps(N_sweeps);
             nobits.setNSweeps(N_sweeps);
