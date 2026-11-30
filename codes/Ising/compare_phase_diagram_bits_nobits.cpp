@@ -91,7 +91,7 @@ int main() {
 
     // ── Lattice sizes ─────────────────────────────
 
-    vector<int> N_vals = {128*128};
+    vector<int> N_vals = {16*16};
 
     for (int N_spins : N_vals) {
 
