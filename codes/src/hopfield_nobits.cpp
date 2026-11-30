@@ -199,7 +199,7 @@ void HopfieldNoBits::runSweepsIndependentRNG_neighbors(gsl_rng* ran, bool save, 
 // PUBLIC ENTRY POINTS (automatic choice of formulation)
 // =====================================================
 
-void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     const double alpha = (double)P / N;
     const double mean_degree = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
     const double rho = mean_degree / (N - 1);
@@ -213,7 +213,7 @@ void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, bo
     }
 }
 
-void HopfieldNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     const double alpha = (double)P / N;
     const double mean_degree = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
     const double rho = mean_degree / (N - 1);
