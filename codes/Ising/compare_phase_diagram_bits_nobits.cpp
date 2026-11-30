@@ -29,9 +29,16 @@ using namespace std;
 // =============================================================================
 
 void make_dir(const string& path) {
-    mkdir(path.c_str(), 0755);
+    string current;
+    stringstream ss(path);
+    string part;
+    if (!path.empty() && path[0] == '/') current = "/";
+    while (getline(ss, part, '/')) {
+        if (part.empty()) continue;
+        current += part + "/";
+        mkdir(current.c_str(), 0755);   // ignore l'erreur "existe déjà"
+    }
 }
-
 
 // =============================================================================
 // Main
@@ -124,30 +131,30 @@ int main() {
 
         cout << "Initial configurations synchronized\n";
 
-
-        // ── Output directories ───────────────────
-
-        string base_folder =
-            "../results/Ising/N" + to_string(N_spins);
-
-        make_dir("../results/Ising");
-        make_dir(base_folder);
-
-        string folder_bits = base_folder + "/bits";
-        string folder_nobits = base_folder + "/nobits";
-
-        make_dir(folder_bits);
-        make_dir(folder_nobits);
-
-        bits.SetBaseFolder(folder_bits.c_str());
-        nobits.SetBaseFolder(folder_nobits.c_str());
-
         // ── Temperature sweep ─────────────────────
 
         for (int i = 0; i < (int)temperatures.size(); ++i) {
 
             double T = temperatures[temperatures.size() - i - 1];
             double betaJ = 1.0 / T;
+
+            bits.setBeta(betaJ);
+            nobits.setBeta(betaJ);
+
+            // ── Output directories : Ising/{bits,nobits}/N/T ──
+            const string root = "../../results/Ising";
+
+            ostringstream tag;
+            tag << "N" << N_spins << "/T_" << fixed << setprecision(5) << T;
+
+            const string folder_bits   = root + "/bits/"   + tag.str();
+            const string folder_nobits = root + "/nobits/" + tag.str();
+
+            make_dir(folder_bits);
+            make_dir(folder_nobits);
+
+            bits.SetBaseFolder(folder_bits.c_str());
+            nobits.SetBaseFolder(folder_nobits.c_str());
 
             bits.setBeta(betaJ);
             nobits.setBeta(betaJ);
