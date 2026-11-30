@@ -37,7 +37,7 @@ public:
 
     vector<Bits> getSpinsConfigBits();
     
-    void runSweeps(gsl_rng* ran, bool save, double freq, int shift);
+    void runSweeps(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);
 
     void evolve(gsl_rng* ran);
     void evolve_save(gsl_rng* ran, double freq);

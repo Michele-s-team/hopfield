@@ -470,10 +470,10 @@ void HopfieldBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, 
 
     if ((5.0/6.0) * alpha + 0.5 <= rho) {
         // Dense graph: overlap formulation over non-neighbors is cheaper
-        runSweeps_overlaps(ran, save, freq, burn_in);
+        runSweeps_overlaps(ran, save, freq, burn_in, talk);
     } else {
         // Sparse graph: direct neighbor-coupling formulation is cheaper
-        runSweeps_neighbors(ran, save, freq, burn_in);
+        runSweeps_neighbors(ran, save, freq, burn_in, talk);
     }
 }
 

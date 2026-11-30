@@ -127,7 +127,7 @@ void IsingBits::PackSpinConfigurations(vector<vector<uint64_t>>& configs){
 // =====================================================
 
 // Core simulation loop: total_sweeps sweeps of N random flip attempts each.
-void IsingBits::runSweeps(gsl_rng* ran, bool save, double freq, int shift=0){
+void IsingBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, bool talk){
     int max_deg = *max_element(degrees.begin(), degrees.end());
     // temporaries allocated once for all sweeps and all flips
     Bits xnor_ij, mask;
@@ -139,6 +139,8 @@ void IsingBits::runSweeps(gsl_rng* ran, bool save, double freq, int shift=0){
     const int total_sweeps = getNSweeps();  // Use base class method
     const int progress_stride = max(1, total_sweeps / 10);
     const int save_stride = (save && freq > 0) ? max(1, (int)round(1.0 / freq)) : 0;
+
+    if (save and burn_in<=0){SaveSpinConfigurations(0);}    
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
         for (int step = 0; step < N; ++step) {
@@ -168,7 +170,7 @@ void IsingBits::runSweeps(gsl_rng* ran, bool save, double freq, int shift=0){
             Bits_Spin_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in);
     }
     cout << "\n";
 }

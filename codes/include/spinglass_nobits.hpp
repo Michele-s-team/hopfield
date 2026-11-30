@@ -29,8 +29,8 @@ public:
     void evolveIndependentRNG(gsl_rng*); // reference full-loop implementation (non-modular)
     void evolve_save(gsl_rng* ran, double freq);  // run simulation and save the magnetization at the frequency freq (between 0 and 1) in filename
 
-    void runSweepsSharedRNG(gsl_rng* ran, bool save, double freq);
-    void runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq);
+    void runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);
+    void runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);
 
 
 private : 

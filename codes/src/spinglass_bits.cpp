@@ -178,7 +178,7 @@ void SpinGlassBits::PackSpinConfigurations(vector<vector<uint64_t>>& configs){
 
 // Core simulation loop: N_sweeps sweeps of N random flip attempts each.
 // Saves magnetizations every save_stride sweeps if save=true.
-void SpinGlassBits::runSweeps(gsl_rng* ran, bool save, double freq){
+void SpinGlassBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, bool talk){
     int max_deg = *max_element(degrees.begin(), degrees.end());
 
     // temporaries allocated once for all sweeps and all flips
@@ -192,7 +192,7 @@ void SpinGlassBits::runSweeps(gsl_rng* ran, bool save, double freq){
     const int progress_stride = max(1, total_sweeps / 10);
     const int save_stride = save ? max(1, (int)round(1.0 / freq)) : 0;
 
-    if (save){SaveSpinConfigurations(0);} 
+    if (save and burn_in<=0){SaveSpinConfigurations(0);} 
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
         for (int step = 0; step < N; ++step) {
@@ -222,59 +222,8 @@ void SpinGlassBits::runSweeps(gsl_rng* ran, bool save, double freq){
             Bits_Spin_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
+
     cout << "\n";
-}
-    
-
-// =====================================================
-// PUBLIC API
-// =====================================================
-
-// Run simulation without saving (thermalization)
-void SpinGlassBits::evolve(gsl_rng* ran){
-    toBitwise();
-    runSweeps(ran, /*save=*/false, 0.0);
-    toCanonical();
-}
-
-// Run simulation and save magnetizations at the given frequency
-void SpinGlassBits::evolve_save(gsl_rng* ran, double freq){
-    toBitwise();
-    OpenSpinFiles();
-    cout << "evolve_save called" <<endl;
-    runSweeps(ran, /*save=*/true, freq);
-    CloseSpinFiles();
-    cout << "evolve_save terminated" <<endl;
-    toCanonical();
-}
-
-
-// Run simulation and save at given frequency — fully bitwise initialization
-void SpinGlassBits::evolve_save_bits(gsl_rng* ran, double freq){
-    initCouplingsBits(ran);
-    initSpinsBits(ran);
-    cout << "Bitwise initialization done" << endl;
-
-    OpenSpinFiles();
-    SaveSpinConfigurations(0);
-    cout << "evolve_save_bits called" <<endl;
-    runSweeps(ran, /*save=*/true, freq);
-    SaveSpinConfigurations(getNSweeps());
-    CloseSpinFiles();
-    cout << "evolve_save_bits terminated" <<endl;
-}
-
-// Run simulation without saving — fully bitwise initialization
-void SpinGlassBits::evolve_bits(gsl_rng* ran){
-    initCouplingsBits(ran);
-    initSpinsBits(ran);
-
-    OpenSpinFiles();
-    SaveSpinConfigurations(0);
-    runSweeps(ran, /*save=*/false, 0.0);
-    SaveSpinConfigurations(getNSweeps());
-    CloseSpinFiles();
-    cout << "evolve_bits terminated" <<endl;
 }

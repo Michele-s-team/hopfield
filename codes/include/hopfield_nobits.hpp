@@ -22,8 +22,8 @@ public:
     using HopfieldModel::HopfieldModel;
 
     // Automatic choice of the formulation (alpha + 0.5 <= rho => overlaps, else neighbors)
-    void runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, bool talk = false);
-    void runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, bool talk = false);
+    void runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int burn_in =0, bool talk = false);
+    void runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk = false);
 
     // Explicit formulations (e.g. to compare each against its bitwise equivalent).
     // _overlaps computes the overlaps itself, then picks pure overlaps (complete graph)

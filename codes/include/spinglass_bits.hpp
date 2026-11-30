@@ -27,11 +27,6 @@ class SpinGlassBits : public SpinGlassModel {
 public:
     using SpinGlassModel::SpinGlassModel;
 
-    void evolve(gsl_rng* ran);                                               // reference full-loop implementation
-    void evolve_save(gsl_rng* ran, double freq);     // run simulation and save the magnetization at the frequency freq (between 0 and 1)
-   
-    void evolve_save_bits(gsl_rng* ran, double freq);
-    void evolve_bits(gsl_rng* ran);
     void GetMagnetizations(vector<double>& magnetizations) override;         // get the n_bits magnetizations using the Bits formalism
     void PackSpinConfigurations(vector<vector<uint64_t>>& configs) override;  // get the n_bits configurations using the Bits formalism
 
@@ -47,7 +42,7 @@ public:
     void toBitwise();                                          // convert ±1 spins → Bits representation
 
     vector<Bits> getSpinsConfigBits();
-    void runSweeps(gsl_rng* ran, bool save, double freq);
+    void runSweeps(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);
 };
 
 #endif

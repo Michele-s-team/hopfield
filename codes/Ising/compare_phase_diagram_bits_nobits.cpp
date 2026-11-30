@@ -1,0 +1,257 @@
+#include <iostream>
+#include <iomanip>
+#include <cstdio>
+#include <cmath>
+#include <vector>
+#include <fstream>
+#include <sstream>
+#include <algorithm>
+#include <chrono>
+#include <sys/stat.h>
+
+using namespace std;
+
+#include "gsl_rng.h"
+#include "gsl_math.h"
+#include "gsl_sf_log.h"
+#include "gsl_randist.h"
+
+#include "main.hpp"
+#include "int.hpp"
+#include "simulation_base.hpp"
+#include "ising_model.hpp"
+#include "ising_nobits.hpp"
+#include "ising_bits.hpp"
+
+
+// =============================================================================
+// Create a directory
+// =============================================================================
+
+void make_dir(const string& path) {
+    mkdir(path.c_str(), 0755);
+}
+
+
+// =============================================================================
+// Main
+// =============================================================================
+
+int main() {
+
+    int N_sweeps = 1 << 16;
+
+
+    // ── Temperature range ─────────────────────────
+
+    vector<double> temperatures;
+
+    const double Tc = 2.0 / log(1.0 + sqrt(2.0));
+    const double T_min = 1;
+    const double T_max = 3;
+    const int n_T = 37;
+
+    const double alpha = 2.5;
+
+    for (int i = 0; i < n_T; ++i) {
+
+        double u = (double)i / (n_T - 1);
+        double s = 2*u - 1;
+
+        double T;
+
+        if (s >= 0)
+            T = Tc + (T_max - Tc) * pow(s, alpha);
+        else
+            T = Tc + (T_min - Tc) * pow(-s, alpha);
+
+        temperatures.push_back(T);
+    }
+
+    for (double T : temperatures)
+        cout << T << "  ";
+
+    cout << "\n";
+
+
+    // ── Random number generators ──────────────────
+
+    gsl_rng* ran_init = gsl_rng_alloc(gsl_rng_gfsr4);
+    gsl_rng* ran_bits = gsl_rng_alloc(gsl_rng_gfsr4);
+    gsl_rng* ran_nobits = gsl_rng_alloc(gsl_rng_gfsr4);
+
+    const unsigned long seed_init = 123;
+    const unsigned long seed_bits = 42;
+    const unsigned long seed_nobits = 43;
+
+    gsl_rng_set(ran_init, seed_init);
+    gsl_rng_set(ran_bits, seed_bits);
+    gsl_rng_set(ran_nobits, seed_nobits);
+
+
+    // ── Lattice sizes ─────────────────────────────
+
+    vector<int> N_vals = {128*128};
+
+    for (int N_spins : N_vals) {
+
+        auto start = chrono::steady_clock::now();
+
+        cout << "\n##############################################\n";
+        cout << "N = " << N_spins << "\n";
+        cout << "##############################################\n";
+
+
+        // ── Initialize models ─────────────────────
+
+        IsingBits bits(N_spins, 1, N_sweeps);
+        IsingNoBits nobits(N_spins, 1, N_sweeps);
+
+        bits.initNetwork_2D_PBC();
+        nobits.initNetwork_2D_PBC();
+
+        cout << "Networks initialized\n";
+
+
+        // ── Initialize identical spin configurations ──
+
+        bits.initSpinsBits(ran_init);
+        bits.toCanonical();
+
+        auto config_init = bits.getSpinsConfig();
+
+        nobits.initSpinsFromConfig(config_init);
+
+        cout << "Initial configurations synchronized\n";
+
+
+        // ── Output directories ───────────────────
+
+        string base_folder =
+            "../results/Ising/N" + to_string(N_spins);
+
+        make_dir("../results/Ising");
+        make_dir(base_folder);
+
+        string folder_bits = base_folder + "/bits";
+        string folder_nobits = base_folder + "/nobits";
+
+        make_dir(folder_bits);
+        make_dir(folder_nobits);
+
+        bits.SetBaseFolder(folder_bits.c_str());
+        nobits.SetBaseFolder(folder_nobits.c_str());
+
+        // ── Temperature sweep ─────────────────────
+
+        for (int i = 0; i < (int)temperatures.size(); ++i) {
+
+            double T = temperatures[temperatures.size() - i - 1];
+            double betaJ = 1.0 / T;
+
+            bits.setBeta(betaJ);
+            nobits.setBeta(betaJ);
+
+
+            // ── Adaptive N_sweeps ─────────────────
+
+            double dT;
+
+            if (i == 0) {
+                dT = abs(temperatures[temperatures.size()-1]
+                       - temperatures[temperatures.size()-2]);
+            }
+            else if (i == (int)temperatures.size()-1) {
+                dT = abs(temperatures[1] - temperatures[0]);
+            }
+            else {
+                dT = abs(temperatures[temperatures.size()-i]
+                       - temperatures[temperatures.size()-i-2]) / 2.0;
+            }
+
+            const double dT_ref = (T_max - T_min) / (n_T - 1);
+
+            const int exp_base = 15;
+            const int exp_max = 19;
+
+            int exp_sweeps =
+                exp_base + (int)round(log2(dT_ref / dT));
+
+            exp_sweeps = max(exp_base, min(exp_max, exp_sweeps));
+
+            N_sweeps = 1 << exp_sweeps;
+
+            bits.setNSweeps(N_sweeps);
+            nobits.setNSweeps(N_sweeps);
+
+
+            cout << "N=" << N_spins
+                 << "  T=" << fixed << setprecision(4) << T
+                 << "  dT=" << setprecision(4) << dT
+                 << "  N_sweeps=2^" << exp_sweeps
+                 << "  Step " << i+1 << "/" << temperatures.size()
+                 << endl;
+
+
+            // ── First half: equilibration ─────────
+
+            bits.runSweeps(ran_bits, /*save=*/false, 0, /*shift=*/0);
+
+            nobits.runSweepsIndependentRNG(
+                ran_nobits, /*save=*/false, 0,);
+
+            cout << " First half of both simulations done" << endl;
+
+
+            // ── Second half: save ─────────────────
+
+            bits.setNSweeps(N_sweeps);
+            nobits.setNSweeps(N_sweeps);
+
+
+            // Bits
+            bits.OpenSpinFiles();
+
+            bits.runSweeps(
+                ran_bits, /*save=*/true, 0.005, /*shift=*/N_sweeps
+            );
+
+            bits.SaveSpinConfigurations(N_sweeps);
+            bits.CloseSpinFiles();
+
+
+            // NoBits
+            nobits.OpenSpinFiles();
+
+            nobits.runSweepsIndependentRNG(
+                ran_nobits, /*save=*/true, 0.005, /*shift=*/N_sweeps
+            );
+
+            nobits.SaveSpinConfigurations(N_sweeps);
+            nobits.CloseSpinFiles();
+
+
+            cout << " Both simulations completed at T = "
+                 << T << endl;
+        }
+
+
+        auto end = chrono::steady_clock::now();
+
+        double elapsed =
+            chrono::duration<double>(end - start).count();
+
+        cout << "\nN = " << N_spins
+             << " done, " << elapsed << " s\n";
+    }
+
+
+    // ── Free RNGs ─────────────────────────────────
+
+    gsl_rng_free(ran_init);
+    gsl_rng_free(ran_bits);
+    gsl_rng_free(ran_nobits);
+
+    return 0;
+}
+```

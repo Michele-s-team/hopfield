@@ -51,7 +51,7 @@ void SpinGlassNoBits::DeltaE_all(int spin, std::vector<int>& delta_E) {
 // SHARED RNG
 // =====================================================
 
-void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
+void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
 
     const int total_sweeps = getNSweeps();
     const int progress_stride = std::max(1, total_sweeps / 10);
@@ -59,7 +59,7 @@ void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
 
     std::vector<int> delta_E(n_bits);
 
-    if (save){SaveSpinConfigurations(0);} 
+    if (save and burn_in<=0){SaveSpinConfigurations(0);} 
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
 
@@ -80,7 +80,7 @@ void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
             }
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     std::cout << "\n";
@@ -90,7 +90,7 @@ void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
 // INDEPENDENT RNG
 // =====================================================
 
-void SpinGlassNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq) {
+void SpinGlassNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
 
     const int total_sweeps = getNSweeps();
     const int progress_stride = std::max(1, total_sweeps / 10);
@@ -122,29 +122,8 @@ void SpinGlassNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double fr
             }
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     std::cout << "\n";
-}
-
-// =====================================================
-// PUBLIC API
-// =====================================================
-
-void SpinGlassNoBits::evolve(gsl_rng* ran) {
-    runSweepsSharedRNG(ran, false, 0);
-}
-
-void SpinGlassNoBits::evolveIndependentRNG(gsl_rng* ran) {
-    runSweepsIndependentRNG(ran, false, 0);
-}
-
-void SpinGlassNoBits::evolve_save(gsl_rng* ran, double freq) {
-
-    OpenSpinFiles();
-
-    runSweepsSharedRNG(ran, true, freq);
-
-    CloseSpinFiles();
 }

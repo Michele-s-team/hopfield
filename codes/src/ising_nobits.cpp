@@ -52,7 +52,7 @@ void IsingNoBits::DeltaE_all(int spin, std::vector<int>& delta_E) {
 // SHARED RNG
 // =====================================================
 
-void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
+void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
 
     const int total_sweeps = getNSweeps();  
     const int progress_stride = std::max(1, total_sweeps / 10);
@@ -60,7 +60,7 @@ void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
 
     std::vector<int> delta_E(n_bits);
 
-    if (save){SaveSpinConfigurations(0);} 
+    if (save and burn_in<=0){SaveSpinConfigurations(0);}  
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
 
@@ -91,7 +91,7 @@ void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq) {
 // INDEPENDENT RNG
 // =====================================================
 
-void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq) {
+void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
 
     const int total_sweeps = getNSweeps();  
     const int progress_stride = std::max(1, total_sweeps / 10);
@@ -99,7 +99,7 @@ void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq) 
 
     std::vector<int> delta_E(n_bits);
 
-    if (save){SaveSpinConfigurations(0);} 
+    if (save and burn_in<=0){SaveSpinConfigurations(0);}    
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
 
@@ -123,7 +123,7 @@ void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq) 
             }
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     std::cout << "\n";
