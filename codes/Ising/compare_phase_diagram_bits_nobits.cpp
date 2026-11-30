@@ -195,7 +195,7 @@ int main() {
             // Bits
             bits.OpenSpinFiles();
 
-            bits.runSweeps(ran_bits, /*save=*/true, 0.005, /*burn_in=*/N_sweeps/2);
+            bits.runSweeps(ran_bits, /*save=*/true, 0.005, /*burn_in=*/N_sweeps/2, /*burn_in=*/true );
 
             bits.SaveSpinConfigurations(N_sweeps);
             bits.CloseSpinFiles();
@@ -204,7 +204,7 @@ int main() {
             // NoBits
             nobits.OpenSpinFiles();
 
-            nobits.runSweepsIndependentRNG(ran_nobits, /*save=*/true, 0.005,/*burn_in=*/N_sweeps/2);
+            nobits.runSweepsIndependentRNG(ran_nobits, /*save=*/true, 0.005,/*burn_in=*/N_sweeps/2, /*burn_in=*/true);
 
             nobits.SaveSpinConfigurations(N_sweeps);
             nobits.CloseSpinFiles();
