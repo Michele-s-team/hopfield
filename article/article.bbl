@@ -6,7 +6,7 @@
 %Control: page (0) single
 %Control: year (1) truncated
 %Control: production of eprint (0) enabled
-\begin{thebibliography}{29}%
+\begin{thebibliography}{30}%
 \makeatletter
 \providecommand \@ifxundefined [1]{%
  \@ifx{#1\undefined}
@@ -127,6 +127,9 @@
 \bibitem [{\citenamefont {{Intel Corporation}}(2023)}]{intel2023sdm}%
   \BibitemOpen
   \bibfield  {author} {\bibinfo {author} {\bibnamefont {{Intel Corporation}}},\ }\href {https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html} {\emph {\bibinfo {title} {Intel® 64 and IA-32 Architectures Software Developer's Manual}}} (\bibinfo {year} {2023})\BibitemShut {NoStop}%
+\bibitem [{\citenamefont {Dumont}\ and\ \citenamefont {Castellana}(2026)}]{hopfield_code}%
+  \BibitemOpen
+  \bibfield  {author} {\bibinfo {author} {\bibfnamefont {B.}~\bibnamefont {Dumont}}\ and\ \bibinfo {author} {\bibfnamefont {M.}~\bibnamefont {Castellana}},\ }\href@noop {} {\bibinfo {title} {Hopfield code [bastien branch]}},\ \bibinfo {howpublished} {\url{https://github.com/Michele-s-team/hopfield/tree/Bastien}} (\bibinfo {year} {2026})\BibitemShut {NoStop}%
 \bibitem [{\citenamefont {Glauber}(1963)}]{Glauber1963}%
   \BibitemOpen
   \bibfield  {author} {\bibinfo {author} {\bibfnamefont {R.~J.}\ \bibnamefont {Glauber}},\ }\href {https://doi.org/10.1063/1.1703954} {\bibfield  {journal} {\bibinfo  {journal} {Journal of Mathematical Physics}\ }\textbf {\bibinfo {volume} {4}},\ \bibinfo {pages} {294} (\bibinfo {year} {1963})}\BibitemShut {NoStop}%

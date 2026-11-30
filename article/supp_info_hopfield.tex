@@ -310,6 +310,41 @@ With $p=\alpha N$ the number of stored patterns, this leads to the escape probab
 \end{equation}
 
 \FloatBarrier
+\subsection{Computation of the boundary}
+\label{subsec:boundary}
+The boundary between the regions of performance of the two algorithm is given by the mean cost of spin update. With $P_\text{esc}(\alpha, \beta, \rho, N)$ the mean escape probability across all spin updates (identical in both algorithm), the cost of an update in the neighbors-based algorithm is \noteBastien{ref à l'algo}:
+\begin{equation*}
+  C_\text{neighbors} = P_\text{esc}\,c_0 + \left(1- P_\text{esc}\right)\langle n_k \rangle\,c_1,
+\end{equation*}
+with $\langle n_k \rangle = \rho\,(N-1)$ the mean degree, $c_0$ the cost of a bit-sliced flip and $c_1$ the typical cost of a scan through the neighbors loop. For large systems, where the choice of the algorithm is crucial to save important computation time:
+\begin{equation}
+  C_\text{neighbors} \approx P_\text{esc}\,c_0 + \left(1- P_\text{esc}\right)\,\rho\,N\,c_1.
+\end{equation}
+On the other hand the cost of an update for the overlap algorithm is:
+\begin{equation*}
+  C_\text{overlaps} = P_\text{esc}\,p\,c_2
+                     + \left(1- P_\text{esc}\right)\big[\left(N-\langle n_k \rangle-1\right)c_3+p\left(c_4+c_2\right)\big],
+\end{equation*}
+which can be approximated as:
+\begin{equation}
+C_\text{overlaps} \approx P_\text{esc}\,\alpha\,N\,c_2
+                    + \left(1- P_\text{esc}\right)\big[ N\left(1-\rho\right)c_3+\alpha N \left(c_4+c_2\right)\big]
+\end{equation}
+The frontier is given by $C_\text{neighbors} \geq C_\text{overlaps}$, yielding:
+\begin{equation*}
+P_\text{esc}\,\frac{c_0}{N} + \left(1- P_\text{esc} \right)\,\rho\,c_1 \geq P_\text{esc}\,\alpha\,c_2 + \left(1- P_\text{esc}\right)\big[\left(1-\rho\right)c_3+\alpha \left(c_4+c_2\right)\big],
+\end{equation*}
+The cost $c_0$ and $c_2$ are of the order of the unit, $c_1$ and $c_3$ can be approximated as $c_1 \sim c_3 \sim \log_2(P)$ and $c_4 \sim \log_2(N)$ \cite{hopfield_code}, thus, the condition can be simplified:
+\begin{equation}
+\rho\,\left(c_1+ c_3 \right) \gtrsim
+\frac{P_\text{esc}}{1- P_\text{esc}}\,\alpha\,c_2
++c_3+\alpha \left(c_4+c_2\right),
+\end{equation}
+and with $c_1=c_3:=c$ :
+\begin{equation}
+2\rho\gtrsim
+\frac{P_\text{esc}}{1- P_\text{esc}}\,\alpha\,\frac{c_2}{c} +1+\alpha \frac{c_4+c_2}{c}.
+\end{equation}
 \subsection{Evolution of the maximum overlap of all replicas}
 We show in \Cref{fig:mu_star_all_replica} the evolution of the maximum overlap $m^*$ of each of the $n_\text{bits}$ replicas, for a network of $N=1024$ neurons at $\beta=5$ and storage load $\alpha=0.03$, initialized from random states.
 \nolinenumbers

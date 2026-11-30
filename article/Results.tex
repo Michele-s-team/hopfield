@@ -12,7 +12,7 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 \subsection{Performance test - Comparison of the two algorithms}
 
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[t]
 \centering
 \begin{subfigure}[t]{0.49\columnwidth}
   \centering
@@ -30,6 +30,20 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 \label{fig:best_algo_bits}
 \end{figure}
 \linenumbers
+The boundary between the regions of performance of the two algorithms is given by the mean cost of spin update. Looking at the code's structure \cite{hopfield_code}, one can obtain the following condition, see subsection~\ref{S-subsec:boundary}:
+\begin{equation}
+    2\rho \gtrsim 1 + \frac{\alpha}{c_1}
+    \left[
+        \frac{P_\text{esc}}{1-P_\text{esc}}\,c_0
+        + c_0 + c_2
+    \right].
+\end{equation}
+Where $P_\text{esc}(\alpha, \beta, \rho, N)$ denotes the mean escape probability across all spin updates, which is identical for both algorithms, while the $c_i$ represent the typical computational cost of a single scan trough each considered loop. The cost $c_0$ is of the order of the unit,while $c_1\sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}. In the large N limit, this condition becomes,
+\begin{equation}
+2\rho \gtrsim 1 + \alpha,
+\end{equation}
+with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log2(N)$.
+
 \FloatBarrier
 \subsection{Performance test - Speedup}
 
