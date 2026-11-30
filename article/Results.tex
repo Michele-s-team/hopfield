@@ -30,9 +30,9 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 \label{fig:best_algo_bits}
 \end{figure}
 \linenumbers
-The boundary between the performance regimes of the two algorithms is given by the mean computational cost of a spin update. 
-For large systems, this choice of algorithm is crucial to save important computation time. Looking at the code's structure \cite{hopfield_code}, 
-one can obtain the following condition for the overlaps-based algorithm to be more efficient than the neighbors-based one in sufficiently large systems (see subsection~\ref{S-subsec:boundary}): 
+The boundary between the performance regimes of the two algorithms is given by the mean computational cost of a spin update.
+For large systems, this choice of algorithm is crucial to save important computation time. Looking at the algorithms \ref{S-alg:Hopfield_bitwise_neighbors}, \ref{S-alg:Hopfield_bitwise_overlaps} and the code's structure \cite{hopfield_code},
+one can obtain the following condition for the overlaps-based algorithm to be more efficient than the neighbors-based one in sufficiently large systems (see subsection~\ref{S-subsec:boundary}):
 
 \begin{equation}
     2\rho \gtrsim 1 + \frac{\alpha}{c_1}
@@ -42,9 +42,9 @@ one can obtain the following condition for the overlaps-based algorithm to be mo
     \right].
 \end{equation}
 Where $P_\text{esc}(\alpha, \beta, \rho, N)$ denotes the mean escape probability across all spin updates, identical for both algorithms, while the $c_i$ represent the typical
-computational cost of a single scan trough each considered loop. The cost $c_0$ is of the order of the unit, while $c_1\sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}. 
+computational cost of a single scan trough each considered loop. The cost $c_0$ is of the order of the unit, while $c_1\sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}.
 The cost $c_0$ is adjusted by hand to fit the observed boundary.
-For sufficiently large systems ($N \sim 10^3$), the tight escape condition is often expensive to compute while the escape probability is low, we thus use the large threshold, yielding 
+For sufficiently large systems ($N \sim 10^3$), the tight escape condition is often expensive to compute while the escape probability is low, we thus use the large threshold, yielding
 $P_\text{esc}(\alpha, \beta, \rho, N)=e^{-2 \beta \alpha \rho \left(N-1\right)}$.
 In the large N limit, this condition becomes,
 \begin{equation}

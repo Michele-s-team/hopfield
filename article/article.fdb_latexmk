@@ -1,14 +1,14 @@
 # Fdb version 4
-["bibtex article"] 1796060247.36216 "article.aux" "article.bbl" "article" 1796060349.19647 0
-  "./articleNotes.bib" 1796060348.00048 0 d41d8cd98f00b204e9800998ecf8427e ""
+["bibtex article"] 1796061876.59793 "article.aux" "article.bbl" "article" 1796062082.58326 0
+  "./articleNotes.bib" 1796062081.51338 0 d41d8cd98f00b204e9800998ecf8427e ""
   "./references.bib" 1796057547.443 18381 34ae81e4954139e396390b02d44ed1c5 ""
   "/usr/share/texlive/texmf-dist/bibtex/bst/revtex/apsrev4-2.bst" 1601932770 69609 e9dea59f0e753ccda3ddc8f5806d846d ""
-  "article.aux" 1796060348.85654 24853 186027b169ff7f4916a8f420bb590880 "pdflatex"
+  "article.aux" 1796062082.26302 24853 186027b169ff7f4916a8f420bb590880 "pdflatex"
   (generated)
   "article.bbl"
   "article.blg"
   (rewritten before read)
-["pdflatex"] 1796060346.9442 "/home/bastien/Documents/cours/M2Marseille/stage/hopfield/article/article.tex" "article.pdf" "article" 1796060349.19676 0
+["pdflatex"] 1796062080.50049 "/home/bastien/Documents/cours/M2Marseille/stage/hopfield/article/article.tex" "article.pdf" "article" 1796062082.58357 0
   "/etc/texmf/web2c/texmf.cnf" 1764979791.73506 475 c0e671620eb5563b2130f56340a5fde8 ""
   "/home/bastien/Documents/cours/M2Marseille/stage/hopfield/article/article.tex" 1796057547.28385 3704 53a25a05eb0ebc00a1a2ea773d5eda01 ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -301,10 +301,10 @@
   "Hopfield.tex" 1796057547.26385 3162 4369766f2b116b598482121beaf28275 ""
   "Intro.tex" 1796057547.26385 7000 c6778afda619a990b623d3f26e4a7061 ""
   "Method.tex" 1796057547.26485 20458 db5a4ee0e4ac1c4ac346497ca96b8df0 ""
-  "Results.tex" 1796060254.16783 13500 9112c0a708da148a337c3262b3c58955 ""
-  "article.aux" 1796060348.85654 24853 186027b169ff7f4916a8f420bb590880 "pdflatex"
-  "article.bbl" 1796060247.42241 18866 59c7d368e66da9ddfd5ce52de1aee6ee "bibtex article"
-  "article.out" 1796060348.85849 4687 72aeab75c44fe561768a0f04a3af5f27 "pdflatex"
+  "Results.tex" 1796061891.72967 13592 024ff686673b70f831cba048113bb975 ""
+  "article.aux" 1796062082.26302 24853 186027b169ff7f4916a8f420bb590880 "pdflatex"
+  "article.bbl" 1796061876.63833 18866 59c7d368e66da9ddfd5ce52de1aee6ee "bibtex article"
+  "article.out" 1796062082.26538 4687 72aeab75c44fe561768a0f04a3af5f27 "pdflatex"
   "article.tex" 1796057547.28385 3704 53a25a05eb0ebc00a1a2ea773d5eda01 ""
   "conclusion.tex" 1796057547.31185 4209 2e74e366891323e37e4bec53e5008367 ""
   "pictures/all_mu_single_run_N1024_beta=5.0_alpha0.030.pdf" 1796057547.31385 517371 1e401f1c42b4b7830ab481dd39585243 ""
@@ -317,7 +317,7 @@
   "pictures/speedup_best_indep_vs_beta_alpha.pdf" 1796057547.41961 205673 45500d30090f859da12ee3f935f8f854 ""
   "pictures/spins_Bits.pdf" 1796057547.42662 17293 9c5028a4b0ebde23ecac76780217b6bb ""
   "pictures/spins_Bits.pdf_tex" 1796057547.42713 3061 a096f93e177d2aa6a48c255b4926b5dd ""
-  "supp_info.aux" 1796058294.95819 14855 90d5b76ba8b06a1033c8565d45e58743 ""
+  "supp_info.aux" 1796062037.91517 14605 d68f87fc0740de6e84b1532795e26090 ""
   "supp_info.tex" 1796057547.46819 3755 3035986080fae10c584743e24339f74e ""
   (generated)
   "article.aux"
