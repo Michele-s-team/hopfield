@@ -128,23 +128,3 @@ void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, 
 
     std::cout << "\n";
 }
-// =====================================================
-// PUBLIC API
-// =====================================================
-
-void IsingNoBits::evolve(gsl_rng* ran) {
-    runSweepsSharedRNG(ran, false, 0);
-}
-
-void IsingNoBits::evolveIndependentRNG(gsl_rng* ran) {
-    runSweepsIndependentRNG(ran, false, 0);
-}
-
-void IsingNoBits::evolve_save(gsl_rng* ran, double freq) {
-
-    OpenSpinFiles();
-
-    runSweepsSharedRNG(ran, true, freq);
-
-    CloseSpinFiles();
-}

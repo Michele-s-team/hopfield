@@ -194,8 +194,9 @@ int main() {
 
             // Bits
             bits.OpenSpinFiles();
+            cout << "bitwise"<<endl;
 
-            bits.runSweeps(ran_bits, /*save=*/true, 0.005, /*burn_in=*/N_sweeps/2, /*burn_in=*/true );
+            bits.runSweeps(ran_bits, /*save=*/true, 0.005, /*burn_in=*/N_sweeps/2, /*talk=*/true);
 
             bits.SaveSpinConfigurations(N_sweeps);
             bits.CloseSpinFiles();
@@ -204,7 +205,9 @@ int main() {
             // NoBits
             nobits.OpenSpinFiles();
 
-            nobits.runSweepsIndependentRNG(ran_nobits, /*save=*/true, 0.005,/*burn_in=*/N_sweeps/2, /*burn_in=*/true);
+            cout << "classic"<<endl;
+
+            nobits.runSweepsIndependentRNG(ran_nobits, /*save=*/true, 0.005,/*burn_in=*/N_sweeps/2, /*talk=*/true);
 
             nobits.SaveSpinConfigurations(N_sweeps);
             nobits.CloseSpinFiles();
