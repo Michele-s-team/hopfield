@@ -177,7 +177,7 @@ int main() {
             // Second half: save
             string path = "/spins_N" + to_string(N_spins)
                         + "_beta" + SimulationBase::format_beta(betaJ);
-            bits.OpenSpinFiles(path.c_str());
+            bits.OpenSpinFiles();
             bits.runSweeps(ran, /*save=*/true, 0.005, /*shift=*/N_sweeps);
             cout << " second half of the simulation done" << endl;
             bits.SaveSpinConfigurations(N_sweeps);

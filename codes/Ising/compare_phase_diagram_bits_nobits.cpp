@@ -179,7 +179,7 @@ int main() {
 
             exp_sweeps = max(exp_base, min(exp_max, exp_sweeps));
 
-            N_sweeps = 1 << exp_sweeps;
+            N_sweeps = 1 << exp_sweeps + 1;
 
             bits.setNSweeps(N_sweeps);
             nobits.setNSweeps(N_sweeps);
@@ -192,29 +192,10 @@ int main() {
                  << "  Step " << i+1 << "/" << temperatures.size()
                  << endl;
 
-
-            // ── First half: equilibration ─────────
-
-            bits.runSweeps(ran_bits, /*save=*/false, 0, /*shift=*/0);
-
-            nobits.runSweepsIndependentRNG(
-                ran_nobits, /*save=*/false, 0,);
-
-            cout << " First half of both simulations done" << endl;
-
-
-            // ── Second half: save ─────────────────
-
-            bits.setNSweeps(N_sweeps);
-            nobits.setNSweeps(N_sweeps);
-
-
             // Bits
             bits.OpenSpinFiles();
 
-            bits.runSweeps(
-                ran_bits, /*save=*/true, 0.005, /*shift=*/N_sweeps
-            );
+            bits.runSweeps(ran_bits, /*save=*/true, 0.005, /*burn_in=*/N_sweeps/2);
 
             bits.SaveSpinConfigurations(N_sweeps);
             bits.CloseSpinFiles();
@@ -223,9 +204,7 @@ int main() {
             // NoBits
             nobits.OpenSpinFiles();
 
-            nobits.runSweepsIndependentRNG(
-                ran_nobits, /*save=*/true, 0.005, /*shift=*/N_sweeps
-            );
+            nobits.runSweepsIndependentRNG(ran_nobits, /*save=*/true, 0.005,/*burn_in=*/N_sweeps/2);
 
             nobits.SaveSpinConfigurations(N_sweeps);
             nobits.CloseSpinFiles();
@@ -254,4 +233,3 @@ int main() {
 
     return 0;
 }
-```
