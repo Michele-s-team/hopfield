@@ -105,7 +105,7 @@ int main() {
     cout << unitbuf;
 
     vector<int>    sizes        = {32};
-    vector<double> alpha_vals   = {0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45};
+    vector<double> alpha_vals   = {/*0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45*/0.5, 0.55, 0.6};
     vector<double> temperatures = {0.1, 1, 5};
     vector<double> rho_vals     = {0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9};
 
@@ -119,7 +119,7 @@ int main() {
 
     const int n_rep = 5;
 
-    const string out_path = "../../../results/Hopfield/speedup_nobits_shared.csv";
+    const string out_path = "../../../results/Hopfield/speedup_nobits_shared_2.csv";
 
     // Build the list of jobs
     vector<Job> jobs;

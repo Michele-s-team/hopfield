@@ -287,7 +287,7 @@ def heatmap_ratio(df, zcol, beta, name, label, title, outdir, curve=True, center
     above = np.where(np.isfinite(Z), Z >= center, np.nan)
     if cell_boundary(ax, above, color="black", lw=2.0, zorder=5):
         handles.append(Line2D([], [], color="black", lw=2.0,
-                              label=rf"$Z={center:g}$"))
+                              label="obtained boundary"))
 
     if curve:
 
@@ -325,7 +325,7 @@ def heatmap_ratio(df, zcol, beta, name, label, title, outdir, curve=True, center
         if side2.min() != side2.max() and cell_boundary(
             ax, side2, color="green", lw=2.0, zorder=6, ls="--"):
             handles.append(Line2D([], [], color="green", lw=2.0,
-                                label=r"theoretical condition"))
+                                label="analytic boundary"))
 
     if handles:
         ax.legend(handles=handles, loc="upper right",
