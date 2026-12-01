@@ -244,7 +244,7 @@ We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$
     &= -\sum_{i \in \partial k} \tilde{G}_{ki} + 2\sum_{i \in \partial k}
      C_{ik}(\tilde{G}_{ki}-p) + n_k p,
 \end{align*}
-with $C_{ki}= B_k \odot B_i$, where $\odot$ denotes the bitwise XNOR operation (the bit of replica $r$ is $1$ when $s_k^{(r)}=s_i^{(r)}$ and $0$ otherwise), and $n_k = |\partial k|$ the number of neighbors of spin $k$.
+with $C_{ki}= B_k \odot B_i$, where $\odot$ denotes the bitwise XNOR operation (the bit of replica $r$ is $1$ when $s_k^{(r)}=s_i^{(r)}$ and $0$ otherwise), and $n_k = |\partial k|$ the degree of spin $k$.
 The bitwise flip test is then:
 \begin{equation}
    q+ \sum_{i \in \partial k} \tilde{G}_{ki} + 2p\sum_{i \in \partial k} C_{ki} \geq  pn_k+
@@ -272,9 +272,9 @@ This bound only depends on the architecture of the network, and is generally muc
 \end{equation}
 We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can thus be approximated as
 \begin{equation}
-    P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{d_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
+    P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{n_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
 \end{equation}
-where $d_k$ is the degree of spin $k$, i.e. its number of neighbors ($d_k = n_k$). The detailed calculations are presented in the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
+where $n_k$ is the degree of spin $k$. The detailed calculations are presented in the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
 
 The bitwise implementation of the Metropolis algorithm on the Hopfield network is given in \Cref{alg:Hopfield_bitwise} of the Supplementary Material, with $\mathrm{LHS}$ and $\mathrm{RHS}$ referring to the left and right-hand sides of eq~\eqref{eq:flip_condition_hopfield_bitwise}.
 \FloatBarrier
