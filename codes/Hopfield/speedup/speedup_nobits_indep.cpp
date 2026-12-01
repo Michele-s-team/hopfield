@@ -119,7 +119,7 @@ int main() {
 
     const int n_rep = 5;
 
-    const string out_path = "../../../results/Hopfield/speedup_nobits_indep_1.csv";
+    const string out_path = "../../../results/Hopfield/speedup_nobits_indep_2.csv";
 
     // Build the list of jobs
     vector<Job> jobs;
