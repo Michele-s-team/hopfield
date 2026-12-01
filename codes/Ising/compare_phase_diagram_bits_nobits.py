@@ -128,40 +128,54 @@ def onsager(T):
 def make_figure(data, N, output_dir):
     fig, ax = plt.subplots(figsize=(3.4, 2.8))
 
-    T_th = np.linspace(0.5, 3.0, 1000)
+    T_th = np.linspace(0.5, 3.5, 1000)
     ax.plot(T_th, onsager(T_th), color="0.3", lw=1.0, zorder=1)
 
     for key in ("bits", "nobits"):
         T, y, e = data[key]
         _, c, mk = STYLE[key]
+
         ax.plot(T, y, color=c, lw=1.2, zorder=2)
-        ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
-                    elinewidth=EW, capsize=CS, capthick=EW,
-                    fillstyle="none", markeredgewidth=1.0, zorder=4)
+
+        # Only show error bars for independent replicas (NoBits).
+        if key == "nobits":
+            ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
+                        elinewidth=EW, capsize=CS, capthick=EW,
+                        fillstyle="none", markeredgewidth=1.0, zorder=4)
 
     ax.axvline(Tc, color="0.4", lw=0.8, ls="--", zorder=0)
     ax.set_xlabel(r"$T/J$")
     ax.set_ylabel(r"$\sqrt{\langle m^2\rangle}$")
     ax.set_ylim(-0.05, 1.05)
+    ax.set_xlim(0.9, 3.1)
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
 
-    # --- différence bitwise - indep (axe de droite) ---
+    # --- Difference bitwise - independent (right axis) ---
     Tb, yb, eb = data["bits"]
     Ti, yi, ei = data["nobits"]
-    common, ib, ii = np.intersect1d(np.round(Tb, 5), np.round(Ti, 5),
-                                    return_indices=True)
-    diff  = yb[ib] - yi[ii]
-    ediff = np.sqrt(eb[ib] ** 2 + ei[ii] ** 2)
+
+    common, ib, ii = np.intersect1d(
+        np.round(Tb, 5), np.round(Ti, 5),
+        return_indices=True
+    )
+
+    diff = yb[ib] - yi[ii]
+    sigma = ei[ii]
 
     ax2 = ax.twinx()
     ax2.plot(common, diff, color=DIFF_COLOR, lw=0.9, zorder=1)
-    ax2.fill_between(common, diff - ediff, diff + ediff,
-                     color=DIFF_COLOR, alpha=0.25, lw=0, zorder=0)
+
+    ax2.fill_between(
+        common, -sigma, +sigma,
+        color=DIFF_COLOR, alpha=0.25, lw=0, zorder=0
+    )
+
     ax2.axhline(0.0, color=DIFF_COLOR, lw=0.6, ls=":", zorder=0)
+
     ax2.set_ylabel(r"$\mathrm{bitwise}-\mathrm{indep.}$", color=DIFF_COLOR)
     ax2.tick_params(axis="y", colors=DIFF_COLOR, direction="in")
     ax2.yaxis.set_minor_locator(ticker.NullLocator())
-    lim = max(1.2 * np.max(np.abs(diff) + ediff), 1e-3) if len(diff) else 0.05
+    lim = max(1.2 * np.max(np.abs(diff) + sigma), 1e-3) if len(diff) else 0.05
     ax2.set_ylim(-lim, lim)
 
     ax.set_zorder(ax2.get_zorder() + 1)
@@ -190,9 +204,9 @@ def make_figure(data, N, output_dir):
     plt.close(fig)
 
     if len(diff):
-        z = diff / np.where(ediff > 0, ediff, np.nan)
+        z = diff / np.where(sigma > 0, sigma, np.nan)
         print(f"  {len(common)} T communs | mean |diff| = {np.mean(np.abs(diff)):.2e} | "
-              f"mean uncertainty = {np.mean(ediff):.2e} | "
+              f"mean uncertainty = {np.mean(sigma):.2e} | "
               f"mean |z| = {np.nanmean(np.abs(z)):.2f}")
 
 
