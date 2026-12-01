@@ -44,7 +44,7 @@ DIFF_COLOR = "0.35"
 # ============================================================
 ROOT        = Path("../../results/Ising")   # contient bits/ et nobits/
 MAG_DIR     = "moments"               # bits/moments/N<N>/T....csv
-N_SELECTION = None                          # None -> premier N trouvé dans bits/
+N_SELECTION = 50*50                         # None -> premier N trouvé dans bits/
 Tc          = 2.0 / np.log(1.0 + np.sqrt(2.0))
 
 
@@ -138,7 +138,13 @@ def make_figure(data, N, output_dir):
         ax.plot(T, y, color=c, lw=1.2, zorder=2)
 
         # Only show error bars for independent replicas (NoBits).
-        if key == "nobits":
+        
+        if key == "bits":
+            ax.plot(T, y, linestyle="none", marker=mk, color=c,
+                    markersize=MS, markerfacecolor="none",
+                    markeredgewidth=1.0, zorder=4)
+
+        elif key == "nobits":
             ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
                         elinewidth=EW, capsize=CS, capthick=EW,
                         fillstyle="none", markeredgewidth=1.0, zorder=4)
@@ -159,23 +165,27 @@ def make_figure(data, N, output_dir):
         return_indices=True
     )
 
-    diff = yb[ib] - yi[ii]
+    diff  = yb[ib] - yi[ii]
     sigma = ei[ii]
 
-    ax2 = ax.twinx()
-    ax2.plot(common, diff, color=DIFF_COLOR, lw=0.9, zorder=1)
+    # différence exprimée en unités de sigma_indep (NaN si sigma = 0)
+    z = np.where(sigma > 0, diff / np.where(sigma > 0, sigma, 1.0), np.nan)
 
-    ax2.fill_between(
-        common, -sigma, +sigma,
-        color=DIFF_COLOR, alpha=0.25, lw=0, zorder=0
-    )
+    ax2 = ax.twinx()
+    ax2.plot(common, z, color=DIFF_COLOR, lw=0.9, zorder=1)
+
+    ax2.fill_between(common, -1, 1,
+                     color=DIFF_COLOR, alpha=0.25, lw=0, zorder=0)
 
     ax2.axhline(0.0, color=DIFF_COLOR, lw=0.6, ls=":", zorder=0)
 
-    ax2.set_ylabel(r"$\mathrm{bitwise}-\mathrm{indep.}$", color=DIFF_COLOR)
+    ax2.set_ylabel(r"$(\mathrm{bitwise}-\mathrm{indep.})/\sigma_{\mathrm{indep.}}$",
+                   color=DIFF_COLOR)
     ax2.tick_params(axis="y", colors=DIFF_COLOR, direction="in")
     ax2.yaxis.set_minor_locator(ticker.NullLocator())
-    lim = max(1.2 * np.max(np.abs(diff) + sigma), 1e-3) if len(diff) else 0.05
+
+    zmax = np.nanmax(np.abs(z)) if np.any(np.isfinite(z)) else 3.0
+    lim = max(1.2 * zmax, 3.0)          # au moins ±3 sigma visibles
     ax2.set_ylim(-lim, lim)
 
     ax.set_zorder(ax2.get_zorder() + 1)
@@ -204,10 +214,8 @@ def make_figure(data, N, output_dir):
     plt.close(fig)
 
     if len(diff):
-        z = diff / np.where(sigma > 0, sigma, np.nan)
-        print(f"  {len(common)} T communs | mean |diff| = {np.mean(np.abs(diff)):.2e} | "
-              f"mean uncertainty = {np.mean(sigma):.2e} | "
-              f"mean |z| = {np.nanmean(np.abs(z)):.2f}")
+        print(f"  {len(common)} T communs | mean |z| = {np.nanmean(np.abs(z)):.2f} "
+              f"| max |z| = {np.nanmax(np.abs(z)):.2f}")
 
 
 # ============================================================

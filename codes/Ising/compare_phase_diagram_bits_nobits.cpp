@@ -58,7 +58,7 @@ int main() {
     const double T_max = 3;
     const int n_T = 37;
 
-    const double alpha = 2.5;
+    const double alpha = 2;
 
     for (int i = 0; i < n_T; ++i) {
 

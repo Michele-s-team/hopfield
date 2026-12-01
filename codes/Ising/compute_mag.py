@@ -7,16 +7,16 @@ import pandas as pd
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-
-METHOD = "bits"                       # puis "nobits"
+METHOD     = "bits"                      # puis "bits"
 base_dir   = f"../../results/Ising/{METHOD}"
 output_dir = f"../../results/Ising/{METHOD}/moments"
 os.makedirs(output_dir, exist_ok=True)
 
+C_WINDOW = 6.0     # critère de Sokal : W >= C_WINDOW * tau(W)
+
 # ─────────────────────────────────────────────
 # MAGNETIZATION
 # ─────────────────────────────────────────────
-
 def magnetization_from_blocks(blocks, N):
     arr = blocks.apply(pd.to_numeric, errors="coerce")
     if arr.isna().any().any():
@@ -33,193 +33,167 @@ def magnetization_from_blocks(blocks, N):
     bits = np.unpackbits(a.view(np.uint8), axis=1)
     return (2.0 * bits.sum(axis=1) - N) / N
 
-
-# ─────────────────────────────────────────────
-# LOAD
-# ─────────────────────────────────────────────
-
 def load_blocks(path):
     try:
         df = pd.read_csv(path, dtype=str)
     except Exception as e:
         print(f"    Error reading CSV file {path}: {e}")
         return None, None
-    
-    if df.empty:
-        print(f"    Warning: Empty CSV file: {path}")
+    if df.empty or df.shape[1] < 2:
+        print(f"    Warning: empty/invalid CSV: {path}")
         return None, None
-    
-    if df.shape[1] < 2:
-        print(f"    Warning: Not enough columns in {path}: {df.shape[1]}")
-        return None, None
-    
     try:
         sweep_col = df.iloc[:, 0].astype(int).to_numpy()
         blocks_df = df.iloc[:, 1:]
     except Exception as e:
         print(f"    Error converting data in {path}: {e}")
         return None, None
-    
     return sweep_col, blocks_df
 
+# ─────────────────────────────────────────────
+# TEMPS DE CORRELATION (une fois par T)
+# ─────────────────────────────────────────────
+def mean_acf(series):
+    """
+    series : (n_t, R) -> autocorrélation normalisée, moyennée sur les R réplicas.
+    On moyenne les covariances C(t) puis on normalise par C(0) moyen.
+    """
+    x = series - series.mean(axis=0, keepdims=True)
+    n = x.shape[0]
+    f = np.fft.rfft(x, 2 * n, axis=0)
+    C = np.fft.irfft(f * np.conj(f), axis=0)[:n]
+    C = C.mean(axis=1) / n                      # estimateur biaisé (1/n)
+    if C[0] <= 0:
+        return None
+    return C / C[0]
+
+def tau_int_sokal(rho, c=C_WINDOW):
+    """
+    tau(W) = 1/2 + sum_{t=1}^{W} rho(t).
+    W = plus petit lag tel que W >= c * tau(W).
+    Retourne (tau, W, test_ok).
+    """
+    n = len(rho)
+    tau_w = np.cumsum(rho) - 0.5
+    lags = np.arange(n)
+    ok = np.where(lags >= c * tau_w)[0]
+    if len(ok) == 0:
+        return max(tau_w[-1], 0.5), n - 1, False   # fenêtre jamais atteinte
+    W = int(ok[0])
+    return max(tau_w[W], 0.5), W, True
+
+def tau_for_T(series):
+    rho = mean_acf(series)
+    if rho is None:                      # série constante (ex. T très bas)
+        return 0.5, 0, False
+    return tau_int_sokal(rho)
 
 # ─────────────────────────────────────────────
 # MAIN
 # ─────────────────────────────────────────────
-
-N_dirs = sorted(glob.glob(os.path.join(base_dir, "N*")), 
+N_dirs = sorted(glob.glob(os.path.join(base_dir, "N*")),
                 key=lambda x: int(re.search(r"N(\d+)$", os.path.basename(x)).group(1)))
 
 for N_dir in N_dirs:
-
     N = int(re.search(r"N(\d+)$", os.path.basename(N_dir)).group(1))
-
-    print("\n" + "=" * 40)
-    print(f"N = {N}")
+    print("\n" + "=" * 40 + f"\nN = {N}")
 
     out_N_dir = os.path.join(output_dir, f"N{N}")
     os.makedirs(out_N_dir, exist_ok=True)
 
-    T_dirs = sorted(glob.glob(os.path.join(N_dir, "T_*")), reverse=True)
-
-    for T_dir in T_dirs:
-
+    for T_dir in sorted(glob.glob(os.path.join(N_dir, "T_*")), reverse=True):
         T_match = re.search(r"T_([0-9.]+)", os.path.basename(T_dir))
         if not T_match:
-            print(f"Warning: Could not extract T from {T_dir}")
+            print(f"Warning: could not extract T from {T_dir}")
             continue
-        
         T = T_match.group(1)
-
-        # Vérifier si le fichier de sortie existe déjà
         out_file = os.path.join(out_N_dir, f"T{T}.csv")
-        
+
         if os.path.exists(out_file):
             try:
-                existing_df = pd.read_csv(out_file)
-                if existing_df.empty:
-                    print(f"\nT = {T} - Existing file is empty, will overwrite")
-                    os.remove(out_file)
-                else:
-                    print(f"\nT = {T} - File already exists and is valid, skipped")
+                if not pd.read_csv(out_file).empty:
+                    print(f"\nT = {T} - already done, skipped")
                     continue
-            except Exception as e:
-                print(f"\nT = {T} - Existing file is corrupted ({e}), will overwrite")
-                os.remove(out_file)
-        
+            except Exception:
+                pass
+            os.remove(out_file)
+
         print(f"\nProcessing T = {T}...")
 
         spin_files = sorted(
             os.path.join(root, f)
             for root, _, files in os.walk(T_dir)
-            for f in files
-            if f.startswith("spins_r") and f.endswith(".csv")
-        )
-
+            for f in files if f.startswith("spins_r") and f.endswith(".csv"))
         if not spin_files:
-            print(f"  Warning: No spin files found for T={T}, skipping")
+            print("  Warning: no spin files, skipping")
             continue
 
-        # ─────────────────────────────────────────
-        # D'abord, on vérifie si UNE réalisation a des NaN
-        # Si oui, on skip TOUTE la température
-        # ─────────────────────────────────────────
-
-        has_nan = False
-        problematic_file = None
-
+        # ── 1) chargement unique + test NaN ──
+        reps, sweeps_ref, bad = [], None, False
         for f in spin_files:
-            try:
-                _, blocks = load_blocks(f)
-                if blocks is None:
-                    has_nan = True
-                    problematic_file = f
-                    break
-                
-                m = magnetization_from_blocks(blocks, N)
-                
-                # Vérifier s'il y a des NaN dans la magnétisation
-                if np.isnan(m).any():
-                    has_nan = True
-                    problematic_file = f
-                    break
-                    
-            except Exception as e:
-                has_nan = True
-                problematic_file = f
-                print(f"    Error processing {f}: {e}")
-                break
-
-        # Si on a trouvé des NaN, on skip toute la température
-        if has_nan:
-            print(f"  ERROR: NaN detected in realization {os.path.basename(problematic_file)}")
-            print(f"  Skipping ALL realizations for T={T} (corrupted data)")
-            print(f"  No output file will be created for this temperature")
-            continue
-
-        # ─────────────────────────────────────────
-        # Si on arrive ici, toutes les réalisations sont valides
-        # On peut calculer les moments
-        # ─────────────────────────────────────────
-
-        data = []
-        m1_list, m2_list, m4_list = [], [], []
-
-        for f in spin_files:
-            m_r = re.search(r"r(\d+)", os.path.basename(f))
-            r = int(m_r.group(1)) if m_r else -1
-
-            _, blocks = load_blocks(f)
+            sw, blocks = load_blocks(f)
+            if blocks is None:
+                bad = True; break
             m = magnetization_from_blocks(blocks, N)
-
-            m1 = np.mean(m)
-            m2 = np.mean(m**2)
-            m4 = np.mean(m**4)
-
-            n_sweeps = len(m)
-            dm1 = np.std(m, ddof=1) / np.sqrt(n_sweeps) if n_sweeps > 1 else 0.0
-            dm2 = np.std(m**2, ddof=1) / np.sqrt(n_sweeps) if n_sweeps > 1 else 0.0
-            dm4 = np.std(m**4, ddof=1) / np.sqrt(n_sweeps) if n_sweeps > 1 else 0.0
-
-            data.append({
-                "r": r,
-                "m1": m1,
-                "m2": m2,
-                "m4": m4,
-                "dm1": dm1,
-                "dm2": dm2,
-                "dm4": dm4
-            })
-
-            m1_list.append(m1)
-            m2_list.append(m2)
-            m4_list.append(m4)
-
-        R = len(data)
-
-        if R == 0:
-            print(f"  ERROR: No valid realizations for T={T}")
+            if np.isnan(m).any():
+                print(f"  ERROR: NaN in {os.path.basename(f)}")
+                bad = True; break
+            r = int(re.search(r"r(\d+)", os.path.basename(f)).group(1)) \
+                if re.search(r"r(\d+)", os.path.basename(f)) else -1
+            reps.append((r, m))
+            if sweeps_ref is None:
+                sweeps_ref = sw
+        if bad:
+            print(f"  Skipping ALL realizations for T={T} (corrupted data)")
             continue
+
+        n_t = min(len(m) for _, m in reps)
+        M = np.stack([m[:n_t] for _, m in reps], axis=1)       # (n_t, R)
+        R = M.shape[1]
+        dt = float(np.median(np.diff(sweeps_ref[:n_t]))) if n_t > 1 else 1.0
+
+        # ── 2) tau_int : UNE FOIS par T, ACF moyennée sur les réplicas ──
+        tau, W, ok = {}, {}, {}
+        for name, S in (("m1", M), ("m2", M**2), ("m4", M**4)):
+            tau[name], W[name], ok[name] = tau_for_T(S)
+
+        print(f"  n_mesures = {n_t}, pas = {dt:g} sweeps, R = {R}")
+        for name in ("m1", "m2", "m4"):
+            print(f"  [{name}] tau_int = {tau[name]:.2f} mesures "
+                  f"({tau[name]*dt:.0f} sweeps) | W = {W[name]} "
+                  f"({W[name]*dt:.0f} sweeps) | "
+                  f"test W >= {C_WINDOW:g}*tau : {'OK' if ok[name] else 'ECHEC'}"
+                  f" | n_eff = {n_t/(2*tau[name]):.1f}")
+
+        # ── 3) moments par réplica, erreur corrigée par tau_int ──
+        data = []
+        for (r, _), col in zip(reps, range(R)):
+            m = M[:, col]
+            row = {"r": r}
+            for name, x in (("m1", m), ("m2", m**2), ("m4", m**4)):
+                n_eff = n_t / (2 * tau[name])
+                row[name] = np.mean(x)
+                row["d" + name] = (np.std(x, ddof=1) / np.sqrt(n_eff)
+                                   if n_t > 1 else 0.0)
+            data.append(row)
 
         def err(x):
             return np.std(x, ddof=1) / np.sqrt(R) if R > 1 else 0.0
 
-        mean_row = {
-            "r": "mean",
-            "m1": np.mean(m1_list),
-            "m2": np.mean(m2_list),
-            "m4": np.mean(m4_list),
-            "dm1": err(m1_list),
-            "dm2": err(m2_list),
-            "dm4": err(m4_list),
-        }
+        mean_row = {"r": "mean"}
+        for name in ("m1", "m2", "m4"):
+            vals = [d[name] for d in data]
+            mean_row[name] = np.mean(vals)
+            mean_row["d" + name] = err(vals)          # erreur entre réplicas
+        for name in ("m1", "m2", "m4"):
+            mean_row[f"tau_{name}"]    = tau[name]    # en mesures
+            mean_row[f"tau_{name}_sw"] = tau[name] * dt
+            mean_row[f"W_{name}"]      = W[name]
+            mean_row[f"Wok_{name}"]    = int(ok[name])
+            mean_row[f"neff_{name}"]   = n_t / (2 * tau[name])
 
         df = pd.DataFrame([mean_row] + data)
-        df = df[["r", "m1", "m2", "m4", "dm1", "dm2", "dm4"]]
-
-        if len(df) > 0:
-            df.to_csv(out_file, index=False)
-            print(f"  Saved: {out_file}")
-            print(f"    Realizations: {R}")
+        df.to_csv(out_file, index=False)
+        print(f"  Saved: {out_file}")
 
 print("\nDONE")
