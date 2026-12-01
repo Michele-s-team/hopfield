@@ -43,8 +43,8 @@ N = 32 * 32
 
 # Plot range (inclusive). None = no restriction.
 #   e.g. ALPHA_RANGE = (0.05, 0.3)    RHO_RANGE = (0.5, 1.0)
-ALPHA_RANGE = (0.05, 0.45)
-RHO_RANGE = (0.5, 0.9)
+ALPHA_RANGE = (0.05, 0.6)
+RHO_RANGE = (0.45, 0.9)
 KEY = ["N", "rho", "alpha", "beta"]
 PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$"}
 
@@ -404,7 +404,10 @@ def process_kind(kind, given, a):
 
     fits = fit_cells(df, c_nb, c_ov, a.min_points)
     outdir = os.path.dirname(os.path.abspath(files[0]))
-    fit_path = os.path.join(outdir, f"loopfit_{kind}.csv")
+    figdir = os.path.join(outdir, "figures")
+    os.makedirs(figdir, exist_ok=True)
+
+    fit_path = os.path.join(outdir, f"loopfit_{kind}.csv")  # le CSV reste dans outdir
     try:
         fits.to_csv(fit_path, index=False, float_format="%.6g")
         print(f"  -> {os.path.basename(fit_path)} (t0, t1, init fraction per cell)")
@@ -458,7 +461,7 @@ def process_kind(kind, given, a):
         name = f"ratio_loop_{kind}_alpha_rho_beta{beta:g}"
         try:
             ok |= bool(heatmap_ratio(sub, "ratio_loop", beta, name, label,
-                                     rf"{Nt}, $\beta={beta:g}$", outdir,
+                                     rf"{Nt}, $\beta={beta:g}$", figdir,
                                      curve=not a.no_curve))
         except Exception as e:
             print(f"  [error] {name}: {e}", file=sys.stderr)
