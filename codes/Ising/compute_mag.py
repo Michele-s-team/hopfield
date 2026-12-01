@@ -8,8 +8,9 @@ import pandas as pd
 # CONFIG
 # ─────────────────────────────────────────────
 
-base_dir = "../results/Ising"
-output_dir = "../results/Ising/moments"
+METHOD = "bits"                       # puis "nobits"
+base_dir   = f"../../results/Ising/{METHOD}"
+output_dir = f"../../results/Ising/{METHOD}/moments"
 os.makedirs(output_dir, exist_ok=True)
 
 # ─────────────────────────────────────────────
@@ -17,37 +18,20 @@ os.makedirs(output_dir, exist_ok=True)
 # ─────────────────────────────────────────────
 
 def magnetization_from_blocks(blocks, N):
-    n_full = N // 64
+    arr = blocks.apply(pd.to_numeric, errors="coerce")
+    if arr.isna().any().any():
+        bad = arr.isna().any(axis=1).to_numpy()
+        m = np.full(len(arr), np.nan)
+        ok = ~bad
+        if ok.any():
+            m[ok] = magnetization_from_blocks(blocks[ok], N)
+        return m
+    a = arr.to_numpy(dtype=np.uint64).copy()
     remainder = N % 64
-    arr = blocks.values.astype(object)
-    n_sweeps = arr.shape[0]
-
-    mags = np.zeros(n_sweeps, dtype=np.float64)
-
-    for i in range(n_sweeps):
-        total = 0
-        try:
-            for b in range(n_full):
-                val = arr[i, b]
-                if pd.isna(val) or val is None or str(val).lower() == 'nan':
-                    mags[i] = np.nan
-                    raise ValueError(f"NaN found in block {b} at sweep {i}")
-                total += int(val).bit_count()
-            
-            if remainder:
-                x_val = arr[i, n_full]
-                if pd.isna(x_val) or x_val is None or str(x_val).lower() == 'nan':
-                    mags[i] = np.nan
-                    raise ValueError(f"NaN found in remainder block at sweep {i}")
-                x = int(x_val)
-                total += (x & ((1 << remainder) - 1)).bit_count()
-
-            mags[i] = (2 * total - N) / N
-        except (ValueError, TypeError) as e:
-            mags[i] = np.nan
-            continue
-
-    return mags
+    if remainder:
+        a[:, N // 64] &= np.uint64((1 << remainder) - 1)
+    bits = np.unpackbits(a.view(np.uint8), axis=1)
+    return (2.0 * bits.sum(axis=1) - N) / N
 
 
 # ─────────────────────────────────────────────
@@ -108,7 +92,7 @@ for N_dir in N_dirs:
         T = T_match.group(1)
 
         # Vérifier si le fichier de sortie existe déjà
-        out_file = os.path.join(out_N_dir, f"N{N}_T{T}.csv")
+        out_file = os.path.join(out_N_dir, f"T{T}.csv")
         
         if os.path.exists(out_file):
             try:

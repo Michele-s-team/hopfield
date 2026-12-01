@@ -42,9 +42,9 @@ DIFF_COLOR = "0.35"
 # ============================================================
 # CONFIG
 # ============================================================
-ROOT        = Path("../results/Ising")     # contient bits/ et nobits/
-N_SELECTION = None                         # None -> premier N trouvé dans bits/
-N_BLOCKS    = 10                           # blocs pour l'erreur temporelle
+ROOT        = Path("../../results/Ising")   # contient bits/ et nobits/
+MAG_DIR     = "moments"               # bits/moments/N<N>/T....csv
+N_SELECTION = None                          # None -> premier N trouvé dans bits/
 Tc          = 2.0 / np.log(1.0 + np.sqrt(2.0))
 
 
@@ -52,79 +52,67 @@ Tc          = 2.0 / np.log(1.0 + np.sqrt(2.0))
 # LECTURE
 # ============================================================
 
+
+def moments_dir(method):
+    return ROOT / method / "moments"
+
 def extract_N(name):
     m = re.search(r"N(\d+)", name)
     return int(m.group(1)) if m else None
 
 
-def find_T_files(N_dir):
-    """
-    Renvoie [(T, fichier_csv)]. Gère deux organisations :
-      N*/T_<T>.csv   (éventuellement dans N*/magnetization_matrix/)
-      N*/T_<T>/<fichier>.csv
-    """
+def mag_dir(method, N):
+    return ROOT / method / MAG_DIR / f"N{N}"
+
+
+def find_T_files(method, N):
+    """Renvoie [(T, fichier)] triés par T. Accepte T_1.234.csv ou N25_T1.234.csv."""
     out = []
-    for base in (N_dir / "magnetization_matrix", N_dir):
-        for f in base.glob("T_*.csv"):
-            m = re.search(r"T_([0-9.]+)\.csv$", f.name)
-            if m:
-                out.append((float(m.group(1)), f))
-        if out:
-            return sorted(out)
-    for d in N_dir.glob("T_*"):
-        if not d.is_dir():
-            continue
-        m = re.search(r"T_([0-9.]+)$", d.name)
-        csvs = sorted(d.rglob("*.csv"))
-        if m and csvs:
-            out.append((float(m.group(1)), csvs[0]))
+    for f in mag_dir(method, N).glob("*.csv"):
+        m = re.search(r"T_?([0-9]+(?:\.[0-9]+)?)\.csv$", f.name)
+        if m:
+            out.append((float(m.group(1)), f))
     return sorted(out)
 
 
-def load_matrix(fpath):
-    """(n_mesures, n_replicas) des aimantations enregistrées."""
-    df = pd.read_csv(fpath)
-    r_cols = [c for c in df.columns if re.fullmatch(r"r\d+", c)]
-    return df[r_cols].to_numpy(dtype=float)
-
-
-def time_mean_err(x, n_blocks=N_BLOCKS):
-    """Moyenne temporelle par réplica + erreur par blocs (robuste à l'autocorrélation)."""
-    n_t = x.shape[0]
-    mean = x.mean(axis=0)
-    nb = min(n_blocks, n_t)
-    if nb < 2:
-        return mean, np.zeros_like(mean)
-    size = n_t // nb
-    blocks = x[:nb * size].reshape(nb, size, -1).mean(axis=1)
-    return mean, blocks.std(axis=0, ddof=1) / np.sqrt(nb)
-
-
 def process_method(method, N):
-    N_dir = ROOT / method / f"N{N}"
-    Ts, y, err, err_t = [], [], [], []
-    for T, f in find_T_files(N_dir):
-        m = load_matrix(f)
-        n_rep = m.shape[1]
-        q_r, e_r = time_mean_err(m ** 2)
-        Q = q_r.mean()
-        e_time = np.sqrt(np.sum(e_r ** 2)) / n_rep
-        e_rep  = q_r.std(ddof=1) / np.sqrt(n_rep)
+    """Renvoie T, sqrt(<m^2>), erreur (std entre réplicas / sqrt(n_rep), propagée)."""
+    Ts, y, err = [], [], []
+    for T, f in find_T_files(method, N):
+        df = pd.read_csv(f)
+        rep = df[df["r"].astype(str) != "mean"]
+        m2 = rep["m2"].to_numpy(dtype=float)
+        n_rep = len(m2)
+        if n_rep < 2:
+            print(f"  [SKIP] {f.name}: {n_rep} réplica(s)")
+            continue
+        Q = m2.mean()
+        e_Q = m2.std(ddof=1) / np.sqrt(n_rep)
         r = np.sqrt(Q)
         Ts.append(T)
         y.append(r)
-        err.append(e_rep / (2 * r) if r > 0 else 0.0)
-        err_t.append(e_time / (2 * r) if r > 0 else 0.0)
+        err.append(e_Q / (2 * r) if r > 0 else 0.0)
     order = np.argsort(Ts)
-    return tuple(np.array(a)[order] for a in (Ts, y, err, err_t))
+    return tuple(np.array(a)[order] for a in (Ts, y, err))
 
 
 def pick_N():
     if N_SELECTION is not None:
         return N_SELECTION
-    Ns = sorted(extract_N(d.name) for d in (ROOT / "bits").glob("N*") if d.is_dir())
+    d = ROOT / "bits" / MAG_DIR
+    Ns = sorted(extract_N(p.name) for p in d.glob("N*") if p.is_dir())
     if not Ns:
-        raise ValueError(f"No N* directories in {ROOT / 'bits'}")
+        raise ValueError(f"No N* directories in {d}")
+    return Ns[0]
+
+
+def pick_N():
+    if N_SELECTION is not None:
+        return N_SELECTION
+    d = moments_dir("bits")
+    Ns = sorted(extract_N(p.name) for p in d.glob("N*") if p.is_dir())
+    if not Ns:
+        raise ValueError(f"No N* directories in {d}")
     return Ns[0]
 
 
@@ -144,7 +132,7 @@ def make_figure(data, N, output_dir):
     ax.plot(T_th, onsager(T_th), color="0.3", lw=1.0, zorder=1)
 
     for key in ("bits", "nobits"):
-        T, y, e, _ = data[key]
+        T, y, e = data[key]
         _, c, mk = STYLE[key]
         ax.plot(T, y, color=c, lw=1.2, zorder=2)
         ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
@@ -158,8 +146,8 @@ def make_figure(data, N, output_dir):
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
 
     # --- différence bitwise - indep (axe de droite) ---
-    Tb, yb, eb, _ = data["bits"]
-    Ti, yi, ei, _ = data["nobits"]
+    Tb, yb, eb = data["bits"]
+    Ti, yi, ei = data["nobits"]
     common, ib, ii = np.intersect1d(np.round(Tb, 5), np.round(Ti, 5),
                                     return_indices=True)
     diff  = yb[ib] - yi[ii]
@@ -176,7 +164,6 @@ def make_figure(data, N, output_dir):
     lim = max(1.2 * np.max(np.abs(diff) + ediff), 1e-3) if len(diff) else 0.05
     ax2.set_ylim(-lim, lim)
 
-    # points principaux au-dessus de la bande
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
 
@@ -204,7 +191,7 @@ def make_figure(data, N, output_dir):
 
     if len(diff):
         z = diff / np.where(ediff > 0, ediff, np.nan)
-        print(f"  mean |diff| = {np.mean(np.abs(diff)):.2e} | "
+        print(f"  {len(common)} T communs | mean |diff| = {np.mean(np.abs(diff)):.2e} | "
               f"mean uncertainty = {np.mean(ediff):.2e} | "
               f"mean |z| = {np.nanmean(np.abs(z)):.2f}")
 
@@ -219,12 +206,11 @@ if __name__ == "__main__":
 
     data = {}
     for method in ("bits", "nobits"):
-        T, y, e, e_t = process_method(method, N)
+        T, y, e = process_method(method, N)
         if len(T) == 0:
-            raise ValueError(f"No T data for {method} at N={N}")
-        data[method] = (T, y, e, e_t)
-        print(f"[{method}] {len(T)} T | mean err = {np.mean(e):.2e}"
-              f" | mean temporal err = {np.mean(e_t):.2e}")
+            raise ValueError(f"No data for {method} at N={N} in {mag_dir(method, N)}")
+        data[method] = (T, y, e)
+        print(f"[{method}] {len(T)} T | mean err = {np.mean(e):.2e}")
 
     output_dir = ROOT / "figures"
     output_dir.mkdir(parents=True, exist_ok=True)
