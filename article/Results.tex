@@ -10,26 +10,6 @@ To test this, we compared the variance of the replica-averaged magnetization (or
 For the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
 \FloatBarrier
 \subsection{Performance test - Comparison of the two algorithms}
-
-\nolinenumbers
-\begin{figure}[t]
-\centering
-\begin{subfigure}[t]{0.49\columnwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta0.2.pdf}
-  \caption{$\beta = 0.2$}
-  \label{fig:best_algo_bits_lowbeta}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.49\columnwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta10.pdf}
-  \caption{$\beta = 10$}
-  \label{fig:best_algo_bits_highbeta}
-\end{subfigure}
-\caption{\noteBastien{frontière entre les deux régimes de performances des deux méthodes, et l'approximation obtenue, à faible $\beta$ (a) et à $\beta$ élevé (b)}}
-\label{fig:best_algo_bits}
-\end{figure}
-\linenumbers
 The boundary between the performance regimes of the two algorithms is given by the mean computational cost of a spin update.
 For large systems, this choice of algorithm is crucial to save important computation time. Looking at the algorithms \ref{S-alg:Hopfield_bitwise_neighbors}, \ref{S-alg:Hopfield_bitwise_overlaps} and the code's structure \cite{hopfield_code},
 one can obtain the following condition for the overlaps-based algorithm to be more efficient than the neighbors-based one in sufficiently large systems (see subsection~\ref{S-subsec:boundary}):
@@ -51,6 +31,25 @@ In the large N limit, this condition becomes,
 2\rho \gtrsim 1 + \alpha,
 \end{equation}
 with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
+\nolinenumbers
+\begin{figure}[b]
+\centering
+\begin{subfigure}[t]{0.49\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta0.2.pdf}
+  \caption{$\beta = 0.2$}
+  \label{fig:best_algo_bits_lowbeta}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.49\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta10.pdf}
+  \caption{$\beta = 10$}
+  \label{fig:best_algo_bits_highbeta}
+\end{subfigure}
+\caption{\noteBastien{frontière entre les deux régimes de performances des deux méthodes, et l'approximation obtenue, à faible $\beta$ (a) et à $\beta$ élevé (b)}}
+\label{fig:best_algo_bits}
+\end{figure}
+\linenumbers
 
 \FloatBarrier
 \subsection{Performance test - Speedup}
