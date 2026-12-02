@@ -18,6 +18,8 @@
 #include "gsl_randist.h"
 #include <numeric>
 #include <algorithm>
+#include <chrono>
+
 
 // =====================================================
 // ENERGY COMPUTATION (all replicas at once, dispatched by mode)
