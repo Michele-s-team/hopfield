@@ -395,7 +395,7 @@ int main() {
             out << ratio << "\n";
             out.flush();
 
-            cout << "Run " << job.run
+            cout << "Run " << job.run << "/" << nb_runs
             << " | N=" << N
             << " | alpha=" << job.alpha << " (P=" << P << ")"
             << " | T=" << job.temperature
