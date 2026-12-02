@@ -50,7 +50,7 @@ PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$
 
 # kind -> (glob pattern for the default file names, column prefix, label tag)
 KINDS = {
-    "bits":          ("speedup_bits*.csv",          "t_bitwise",       "bits"),
+   # "bits":          ("speedup_bits*.csv",          "t_bitwise",       "bits"),
     "nobits_indep":  ("speedup_nobits_indep*.csv",  "t_classic_indep", "classic,indep"),
     "nobits_shared": ("speedup_nobits_shared*.csv", "t_classic_shared", "classic,shared"),
 }
@@ -323,10 +323,10 @@ def heatmap_ratio(kind, df, zcol, beta, name, label, title, outdir, curve=True, 
             side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
 
         # Coûts unitaires (par construction : c_n = c_nn = c_a ; c_f >= c_a)
-        c_n  = 1   # un terme voisin      (couplings × spins_set)
-        c_nn = 1   # un terme non-voisin  (couplings_nonneighbors × spins_set)
-        c_a  = 1   # un terme pattern     (patterns × overlaps)
-        c_f  = 1   # une mise à jour d'overlap lors d'un flip
+        c_n  = 1
+        c_nn = 0.75 * c_n
+        c_a  = 1.1 * c_n   # un terme pattern
+        c_f  = 0.6 * c_n   # une mise à jour d'overlap lors d'un flip
 
         if kind == "nobits_indep":
             T_neigh = rho * c_n
@@ -335,6 +335,9 @@ def heatmap_ratio(kind, df, zcol, beta, name, label, title, outdir, curve=True, 
             side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
 
         elif kind == "nobits_shared":
+            
+            c_a  = 0.7 * c_n        
+            c_f  = 0.5 * c_n   # une mise à jour d'overlap lors d'un flip
             # pas non sauté (proba 1 - Pesc) : même différence de coût qu'en indep
             T_run  = (1 - Pesc) * (rho * c_n
                                 - alpha * (c_a + Pflip * c_f)
