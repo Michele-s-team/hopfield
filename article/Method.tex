@@ -238,33 +238,12 @@ And the flip condition becomes:
 with $h_k =  \sum_{i \in \partial k }G_{ki}S_i$ the local field and $q = \lfloor \theta \rfloor = \left\lfloor -\frac{N}{2\beta} \log r \right\rfloor$.
 
 Remembering that $S_i$ is actually an array containing $64$ replicas of the same spin, we write $S_i = -1 + 2B_i$, with $B_i$ a \Bits. The sum hence becomes:
-\begin{equation*}
-\begin{aligned}
+\begin{align*}
   S_k S_i&= (-1+2B_k)(-1+2B_i)\\
                           &= 1-2 (B_k+B_i) +4 B_k.B_i,\\
-\end{aligned}
-\end{equation*}
-We show in Table~\ref{tab:XNOR} that the term in the sum can be re-written using the XNOR ($\odot$) logical operator.
-
-\nolinenumbers
-\begin{table}[h]
-\centering
-\begin{tabular}{cc||c|c|c}
-\hline
-$b_k$ & $b_i$ & $1- 2 (b_k+b_i) +4 b_k.b_i$ &  ${b_k \odot b_i}$ & $2{b_k \odot b_i} -1 $ \\
-\hline
-0 & 0 & $ \phantom{-}1$ & 1 & $\phantom{-}1$ \\
-0 & 1 & $-1$ & 0  & $-1$ \\
-1 & 0 & $-1$ & 0 &  $-1$ \\
-1 & 1 & $\phantom{-}1$ & 1 & $\phantom{-}1$\\
-\hline
-\end{tabular}
-\caption{The summed term can be simplified using a XNOR operator.}
-\label{tab:XNOR}
-\end{table}
-\linenumbers
-
-Thus, $ S_k S_i= 2 C_{k1} -1 $, with , $C_{ki}={B_k \odot B_i}$ where $\odot$ denotes the bitwise XNOR operation applied to the corresponding bits of each \Bits. The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation. We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
+\end{align*}
+We show in Table~\ref{S-tab:XNOR} that this term can be re-written using the XNOR logical operator:
+$ S_k S_i= 2 C_{k1} -1 $, with , $C_{ki}={B_k \odot B_i}$ where $\odot$ denotes the bitwise XNOR operation applied to the corresponding bits of each \Bits. The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation. We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
 \begin{align*}
     \sum_{i \in \partial k} G_{ki} S_i S_k &= \sum_{i \in \partial k}(\tilde{G}_{ki}-p)(2C_{ik}-1)\\
     &= -\sum_{i \in \partial k} \tilde{G}_{ki} + 2\sum_{i \in \partial k}

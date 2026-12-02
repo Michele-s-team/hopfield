@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  30 NOV 2026 19:07
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  2 DEC 2026 12:52
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -859,9 +859,13 @@ LaTeX Info: Redefining \labelcpageref on input line 2370.
 Package cleveref Info: `listings' support loaded on input line 3131.
 Package cleveref Info: `algorithm2e' support loaded on input line 3147.
 )
-Package xr Info: IMPORTING LABELS FROM article.aux on input line 91.
-Class revtex4-2 Info: Unrecognized array package. Please update this document class! (Proceeding with fingers crossed.) on input line 92.
 
+Package xr Warning: 
+No file article.aux
+LABELS NOT IMPORTED.
+ on input line 91.
+
+Class revtex4-2 Info: Unrecognized array package. Please update this document class! (Proceeding with fingers crossed.) on input line 92.
 
 Class revtex4-2 Warning: Repair the float package.
 
@@ -872,23 +876,7 @@ Class revtex4-2 Info: multicol was not loaded (OK!) on input line 92.
 File: l3backend-pdftex.def 2024-01-04 L3 backend support: PDF output (pdfTeX)
 \l__color_backend_stack_int=\count388
 \l__pdf_internal_box=\box113
-) (./supp_info.aux
-
-LaTeX Warning: Label `FirstPage' multiply defined.
-
-
-LaTeX Warning: Label `FirstPage@cref' multiply defined.
-
-
-LaTeX Warning: Label `LastBibItem' multiply defined.
-
-
-LaTeX Warning: Label `LastBibItem@cref' multiply defined.
-
-
-LaTeX Warning: Label `LastPage' multiply defined.
-
-)
+) (./supp_info.aux)
 \openout1 = `supp_info.aux'.
 
 LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 92.
@@ -1019,6 +1007,10 @@ File: pictures/architecture.pdf Graphic file (type pdf)
 Package pdftex.def Info: pictures/architecture.pdf  used on input line 11.
 (pdftex.def)             Requested size: 510.0pt x 391.24852pt.
  [2 <./pictures/architecture.pdf>]) [3] (./Ising.tex
+
+LaTeX Warning: Reference `eq:flip_escape_condition' on page 4 undefined on input line 59.
+
+
 Underfull \hbox (badness 10000) in paragraph at lines 58--61
 
  []
@@ -1033,55 +1025,59 @@ Underfull \hbox (badness 10000) in paragraph at lines 114--115
 
  []
 
-<pictures/magnetizations_multiN.pdf, id=221, 254.14949pt x 210.7875pt>
+<pictures/magnetizations_multiN.pdf, id=220, 254.14949pt x 210.7875pt>
 File: pictures/magnetizations_multiN.pdf Graphic file (type pdf)
 <use pictures/magnetizations_multiN.pdf>
 Package pdftex.def Info: pictures/magnetizations_multiN.pdf  used on input line 120.
 (pdftex.def)             Requested size: 510.0pt x 423.02454pt.
 [6 <./pictures/magnetizations_multiN.pdf>]
-<pictures/evolution_ising_T1.5_L100.pdf, id=294, 736.7525pt x 266.9975pt>
+<pictures/evolution_ising_T1.5_L100.pdf, id=293, 736.7525pt x 266.9975pt>
 File: pictures/evolution_ising_T1.5_L100.pdf Graphic file (type pdf)
 <use pictures/evolution_ising_T1.5_L100.pdf>
 Package pdftex.def Info: pictures/evolution_ising_T1.5_L100.pdf  used on input line 132.
 (pdftex.def)             Requested size: 510.0pt x 184.8192pt.
-<pictures/binder_multiN.pdf, id=297, 261.3765pt x 239.6955pt>
+<pictures/binder_multiN.pdf, id=296, 261.3765pt x 239.6955pt>
 File: pictures/binder_multiN.pdf Graphic file (type pdf)
 <use pictures/binder_multiN.pdf>
 Package pdftex.def Info: pictures/binder_multiN.pdf  used on input line 147.
 (pdftex.def)             Requested size: 510.0pt x 467.69691pt.
-<pictures/speedup_curves_ising.pdf, id=299, 289.08pt x 231.26399pt>
+<pictures/speedup_curves_ising.pdf, id=298, 289.08pt x 231.26399pt>
 File: pictures/speedup_curves_ising.pdf Graphic file (type pdf)
 <use pictures/speedup_curves_ising.pdf>
 Package pdftex.def Info: pictures/speedup_curves_ising.pdf  used on input line 162.
 (pdftex.def)             Requested size: 249.9028pt x 199.92061pt.
-<pictures/time_normalized_ising.pdf, id=300, 289.08pt x 231.26399pt>
+<pictures/time_normalized_ising.pdf, id=299, 289.08pt x 231.26399pt>
 File: pictures/time_normalized_ising.pdf Graphic file (type pdf)
 <use pictures/time_normalized_ising.pdf>
 Package pdftex.def Info: pictures/time_normalized_ising.pdf  used on input line 169.
 (pdftex.def)             Requested size: 249.9028pt x 199.92061pt.
-<pictures/time_total_vs_N_ising.pdf, id=301, 574.64688pt x 216.81pt>
+<pictures/time_total_vs_N_ising.pdf, id=300, 574.64688pt x 216.81pt>
 File: pictures/time_total_vs_N_ising.pdf Graphic file (type pdf)
 <use pictures/time_total_vs_N_ising.pdf>
 Package pdftex.def Info: pictures/time_total_vs_N_ising.pdf  used on input line 179.
 (pdftex.def)             Requested size: 510.0pt x 192.42435pt.
 ) [7 <./pictures/evolution_ising_T1.5_L100.pdf>] [8 <./pictures/binder_multiN.pdf>] (./Spinglass.tex [9 <./pictures/speedup_curves_ising.pdf> <./pictures/time_normalized_ising.pdf> <./pictures/time_total_vs_N_ising.pdf>] [10] [11]
-<pictures/speedup_curves_spinglass.pdf, id=751, 289.08pt x 231.26399pt>
+<pictures/speedup_curves_spinglass.pdf, id=750, 289.08pt x 231.26399pt>
 File: pictures/speedup_curves_spinglass.pdf Graphic file (type pdf)
 <use pictures/speedup_curves_spinglass.pdf>
 Package pdftex.def Info: pictures/speedup_curves_spinglass.pdf  used on input line 99.
 (pdftex.def)             Requested size: 249.9028pt x 199.92061pt.
-<pictures/time_normalized_spinglass.pdf, id=752, 289.08pt x 231.26399pt>
+<pictures/time_normalized_spinglass.pdf, id=751, 289.08pt x 231.26399pt>
 File: pictures/time_normalized_spinglass.pdf Graphic file (type pdf)
 <use pictures/time_normalized_spinglass.pdf>
 Package pdftex.def Info: pictures/time_normalized_spinglass.pdf  used on input line 106.
 (pdftex.def)             Requested size: 249.9028pt x 199.92061pt.
-<pictures/time_total_vs_N_spinglass.pdf, id=753, 574.64688pt x 216.81pt>
+<pictures/time_total_vs_N_spinglass.pdf, id=752, 574.64688pt x 216.81pt>
 File: pictures/time_total_vs_N_spinglass.pdf Graphic file (type pdf)
 <use pictures/time_total_vs_N_spinglass.pdf>
 Package pdftex.def Info: pictures/time_total_vs_N_spinglass.pdf  used on input line 116.
 (pdftex.def)             Requested size: 510.0pt x 192.42435pt.
-) (./supp_info_hopfield.tex [12 <./pictures/speedup_curves_spinglass.pdf> <./pictures/time_normalized_spinglass.pdf> <./pictures/time_total_vs_N_spinglass.pdf>] [13] [14]
-<pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf, id=897, 628.0119pt x 382.0925pt>
+) (./supp_info_hopfield.tex [12 <./pictures/speedup_curves_spinglass.pdf> <./pictures/time_normalized_spinglass.pdf> <./pictures/time_total_vs_N_spinglass.pdf>]
+
+LaTeX Warning: Reference `eq:bitwise_flip_overlap' on page 13 undefined on input line 225.
+
+[13] [14]
+<pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf, id=895, 628.0119pt x 382.0925pt>
 File: pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf Graphic file (type pdf)
 <use pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf>
 Package pdftex.def Info: pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf  used on input line 287.
@@ -1096,24 +1092,24 @@ L3 programming layer <2024-01-22>
 LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 
 
-LaTeX Warning: There were multiply-defined labels.
+LaTeX Warning: There were undefined references.
 
 Package rerunfilecheck Info: File `supp_info.out' has not changed.
 (rerunfilecheck)             Checksum: 7901119EF1A05354514C3DDFA3DBFED7;4655.
  ) 
 Here is how much of TeX's memory you used:
- 38078 strings out of 476106
- 746863 string characters out of 5793933
+ 38011 strings out of 476106
+ 745198 string characters out of 5793933
  1949975 words of memory out of 5000000
- 59246 multiletter control sequences out of 15000+600000
+ 59179 multiletter control sequences out of 15000+600000
  588623 words of font info for 198 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
  84i,23n,87p,1825b,1054s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmex9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmtt9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbi0900.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx0900.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1000.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfbx1200.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0500.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0600.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0700.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm0900.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfrm1000.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfss0800.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti0600.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti0900.pfb></usr/share/texmf/fonts/type1/public/cm-super/sfti1000.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt0900.pfb></usr/share/texmf/fonts/type1/public/cm-super/sftt1000.pfb>
-Output written on supp_info.pdf (16 pages, 3707155 bytes).
+Output written on supp_info.pdf (16 pages, 3707448 bytes).
 PDF statistics:
- 1101 PDF objects out of 1200 (max. 8388607)
- 758 compressed objects within 8 object streams
+ 1099 PDF objects out of 1200 (max. 8388607)
+ 756 compressed objects within 8 object streams
  86 named destinations out of 1000 (max. 500000)
  56052 words of extra memory for PDF output out of 61914 (max. 10000000)
 
