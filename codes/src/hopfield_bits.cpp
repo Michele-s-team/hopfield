@@ -43,7 +43,7 @@ void HopfieldBits::toBitwise() {
     for (int spin = 0; spin < N; ++spin) {
         Bits spin_tmp;
         for (int r = 0; r < n_bits; ++r) {
-            int bit = (spins_set[r * N + spin] + 1) / 2;
+            int bit = (spins_set[spin * n_bits + r] + 1) / 2;
             spin_tmp.Set(r, bit);
         }
         Bits_Spins_Set.push_back(spin_tmp);
@@ -97,7 +97,7 @@ void HopfieldBits::toBitwise() {
 void HopfieldBits::toCanonical(){
     for (int r = 0; r < n_bits; ++r)
         for (int i = 0; i < N; ++i)
-            spins_set[r*N+i] = -1 + 2 * Bits_Spins_Set[i].Get(r);
+            spins_set[i*n_bits+r] = -1 + 2 * Bits_Spins_Set[i].Get(r);
 }
 
 // Sets the element patterns[spin * P * n_bits + mu * n_bits + r] to {-1,+1}
