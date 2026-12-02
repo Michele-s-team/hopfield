@@ -237,7 +237,7 @@ def cell_boundary(ax, cls, **kw):
 
 # --------------------------------------------------------------------------- plot
 
-def heatmap_ratio(df, zcol, beta, name, label, title, outdir, curve=True, center=1.0):
+def heatmap_ratio(kind, df, zcol, beta, name, label, title, outdir, curve=True, center=1.0):
     x, y = "rho", "alpha"
     piv = make_pivot(df, x, y, zcol)
     Z = piv.values
@@ -303,24 +303,47 @@ def heatmap_ratio(df, zcol, beta, name, label, title, outdir, curve=True, center
                                   label=r"$\rho=\alpha+1/2$"))
         '''
 
-        c1 = np.log2(P)
-        c2 = np.log2(P) 
-        c4 = 3    # = 0 pour rho = 1
-        c3 = np.log2(N)   
-
         Pesc=np.exp(-2 * beta * alpha * rho * (N-1))
 
-        #side2 = np.where(rho * (c1+c2) >= c2 + alpha * (c3 + c4) , 1.0, 0.0)
+        t = beta * (alpha * rho)**(1/2)
+        Pflip = (1+1.6*t+3.27*t*t)**(-1/2)
 
-        c_j  = np.log2(P)           # c1 = c2
-        c_mu = np.log2(N)           # boucle de calcul sur mu
-        c_u  = 3                    # boucle de mise à jour (constante)
-        c_es = c_u                  # boucle sur mu de la branche escape (à vérifier)
+        if kind =="bits":
 
-        T_neigh = (1 - Pesc) * rho * c_j
-        T_over  = (1 - Pesc) * ((1 - rho) * c_j + alpha * (c_mu + c_u)) + Pesc * alpha * c_es
+            #side2 = np.where(rho * (c1+c2) >= c2 + alpha * (c3 + c4) , 1.0, 0.0)
 
-        side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
+            c_j  = np.log2(P)           # c1 = c2
+            c_mu = np.log2(N)           # boucle de calcul sur mu
+            c_u  = 3                    # boucle de mise à jour (constante)
+            c_es = c_u                  # boucle sur mu de la branche escape (à vérifier)
+
+            T_neigh = (1 - Pesc) * rho * c_j
+            T_over  = (1 - Pesc) * ((1 - rho) * c_j + alpha * (c_mu + c_u)) + Pesc * alpha * c_es
+
+            side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
+
+        # Coûts unitaires (par construction : c_n = c_nn = c_a ; c_f >= c_a)
+        c_n  = 1   # un terme voisin      (couplings × spins_set)
+        c_nn = 1   # un terme non-voisin  (couplings_nonneighbors × spins_set)
+        c_a  = 1   # un terme pattern     (patterns × overlaps)
+        c_f  = 1   # une mise à jour d'overlap lors d'un flip
+
+        if kind == "nobits_indep":
+            T_neigh = rho * c_n
+            T_over  = alpha * (c_a + Pflip * c_f) + (1 - rho) * c_nn
+
+            side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
+
+        elif kind == "nobits_shared":
+            # pas non sauté (proba 1 - Pesc) : même différence de coût qu'en indep
+            T_run  = (1 - Pesc) * (rho * c_n
+                                - alpha * (c_a + Pflip * c_f)
+                                - (1 - rho) * c_nn)
+
+            # pas sauté (proba Pesc) : overlaps met quand même à jour ses P overlaps
+            T_skip = Pesc * alpha * c_f
+
+            side2 = np.where(T_run >= T_skip, 1.0, 0.0)
 
         if side2.min() != side2.max() and cell_boundary(
             ax, side2, color="green", lw=2.0, zorder=6, ls="--"):
@@ -460,7 +483,7 @@ def process_kind(kind, given, a):
 
         name = f"ratio_loop_{kind}_alpha_rho_beta{beta:g}"
         try:
-            ok |= bool(heatmap_ratio(sub, "ratio_loop", beta, name, label,
+            ok |= bool(heatmap_ratio(kind, sub, "ratio_loop", beta, name, label,
                                      rf"{Nt}, $\beta={beta:g}$", figdir,
                                      curve=not a.no_curve))
         except Exception as e:
