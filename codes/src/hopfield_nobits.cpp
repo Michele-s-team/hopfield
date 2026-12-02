@@ -35,10 +35,10 @@ void HopfieldNoBits::DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E) 
             for (int k = 0; k < neighbors[spin].size(); ++k) {
                 int j = neighbors[spin][k];
                 for (int r = 0; r < n_bits; ++r)
-                    delta_E[r] += couplings[spin][k * n_bits + r] * spins_set[r * N + j];
+                    delta_E[r] += couplings[spin][k * n_bits + r] * spins_set[j * n_bits + r];
             }
             for (int r = 0; r < n_bits; ++r)
-                delta_E[r] *= spins_set[r * N + spin];
+                delta_E[r] *= spins_set[spin * n_bits + r];
             break;
 
         case SweepMode::OVERLAPS:
@@ -46,7 +46,7 @@ void HopfieldNoBits::DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E) 
                 for (int r = 0; r < n_bits; ++r)
                     delta_E[r] += patterns[spin * P * n_bits + mu * n_bits + r] * overlaps[mu * n_bits + r];
             for (int r = 0; r < n_bits; ++r) {
-                delta_E[r] *= spins_set[r * N + spin];
+                delta_E[r] *= spins_set[spin * n_bits + r];
                 delta_E[r] -= P;
             }
             break;
@@ -57,9 +57,9 @@ void HopfieldNoBits::DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E) 
                     delta_E[r] += patterns[spin * P * n_bits + mu * n_bits + r] * overlaps[mu * n_bits + r];
                 for (int i = 0; i < non_neighbors[spin].size(); ++i) {
                     int j = non_neighbors[spin][i];
-                    delta_E[r] -= couplings_nonneighbors[spin][i * n_bits + r] * spins_set[r * N + j];
+                    delta_E[r] -= couplings_nonneighbors[spin][i * n_bits + r] * spins_set[j * n_bits + r];
                 }
-                delta_E[r] *= spins_set[r * N + spin];
+                delta_E[r] *= spins_set[spin * n_bits + r];
                 delta_E[r] -= P;
             }
             break;
@@ -72,10 +72,10 @@ void HopfieldNoBits::FlipSpin(int spin, int r, SweepMode mode) {
     if (mode != SweepMode::NEIGHBORS) {
         for (int mu = 0; mu < P; ++mu) {
             overlaps[mu * n_bits + r] -=
-                2 * patterns[spin * P * n_bits + mu * n_bits + r] * spins_set[r * N + spin];
+                2 * patterns[spin * P * n_bits + mu * n_bits + r] * spins_set[spin * n_bits + r];
         }
     }
-    spins_set[r * N + spin] *= -1;
+    spins_set[spin * n_bits + r] *= -1;
 }
 
 
@@ -255,12 +255,11 @@ void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, in
 
     double beta=getBeta();
 
-    // Unit costs
     const double c_n  = 1.0;
-    const double c_nn = 0.75 * c_n;
-    const double c_a  = 1.1 * c_n;
-    const double c_f  = 0.6 * c_n;
-    const double c_es = 0.6 * c_n;
+    const double c_a  = 0.70;
+    const double c_nn = 0.545;
+    const double c_f  = 0.66;
+    const double c_es = c_f;   // fit hypothesis
 
      // Probabilities
     const double Pesc = std::exp(-2.0 * beta * alpha * rho * (N - 1));
@@ -288,12 +287,13 @@ void HopfieldNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double fre
     const double rho = mean_degree / (N - 1);
 
     double beta=getBeta();
-    
+
     // Unit costs
+
     const double c_n  = 1.0;
-    const double c_nn = 0.75 * c_n;
-    const double c_a  = 1.1 * c_n;
-    const double c_f  = 0.6 * c_n;
+    const double c_a  = 1.16;
+    const double c_nn = 0.58; 
+    const double c_f  = 1.05; // fit hypothesis
 
     // Flip probability
     const double t = beta * std::sqrt(alpha * rho);

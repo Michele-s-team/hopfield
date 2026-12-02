@@ -39,7 +39,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.colors import FuncNorm
 
-N = 32 * 32
+N = 16 * 16
 
 # Plot range (inclusive). None = no restriction.
 #   e.g. ALPHA_RANGE = (0.05, 0.3)    RHO_RANGE = (0.5, 1.0)
@@ -50,7 +50,7 @@ PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$
 
 # kind -> (glob pattern for the default file names, column prefix, label tag)
 KINDS = {
-   # "bits":          ("speedup_bits*.csv",          "t_bitwise",       "bits"),
+    "bits":          ("speedup_bits*.csv",          "t_bitwise",       "bits"),
     "nobits_indep":  ("speedup_nobits_indep*.csv",  "t_classic_indep", "classic,indep"),
     "nobits_shared": ("speedup_nobits_shared*.csv", "t_classic_shared", "classic,shared"),
 }
@@ -140,40 +140,71 @@ def make_pivot(sub, x, y, zcol):
     piv = sub.pivot_table(index=y, columns=x, values=zcol, aggfunc="mean")
     return piv.sort_index().sort_index(axis=1)
 
-
 def fit_cells(df, c_nb, c_ov, min_points):
     """Weighted linear fit t = t0 + S*t1 per cell and per method.
 
-    The timing noise is relative (about constant in %), so the weights are
-    1/t, which prevents the longest runs from dominating the fit.
+    t0 (initialisation cost) is estimated for each (N, rho, alpha, beta)
+    and then averaged over beta, since the init should not depend on beta.
+    t1 (cost of one sweep) is then refitted with t0 held fixed.
+
+    Timing noise is relative (roughly constant in %), so the weights are 1/t,
+    which prevents the longest runs from dominating the fit.
     """
     d = df[KEY + ["n_sweeps", c_nb, c_ov]].copy()
     for k in ("rho", "alpha", "beta"):
         d[k] = d[k].astype(float).round(9)
-    # same cell and same n_sweeps in several files -> median
+    # same cell and same n_sweeps in several files -> take the median
     d = d.groupby(KEY + ["n_sweeps"], as_index=False)[[c_nb, c_ov]].median()
 
+    # 1) free fit of t0 for each (N, rho, alpha, beta), as before
     rows = []
     for key, g in d.groupby(KEY):
         row = dict(zip(KEY, key))
-        row["n_points"] = int(g["n_sweeps"].nunique())
         S = g["n_sweeps"].to_numpy(float)
+        row["n_points"] = len(S)
         for tag, col in (("nb", c_nb), ("ov", c_ov)):
-            t0 = t1 = frac = s1 = np.nan
             t = g[col].to_numpy(float)
-            if row["n_points"] >= min_points and np.all(np.isfinite(t)) and np.all(t > 0):
-                t1, t0 = np.polyfit(S, t, 1, w=1.0 / t)
-                frac = t0 / (t0 + t1 * S.max()) if t1 > 0 else np.nan
-                # n_sweeps for which t0 / t(S) < 1 %
-                s1 = max(99.0 * t0 / t1, 0.0) if t1 > 0 else np.nan
-            row[f"t0_{tag}"] = t0
-            row[f"t1_{tag}"] = t1
-            row[f"init_frac_Smax_{tag}"] = frac
-            row[f"S_for_1pct_{tag}"] = s1
-        row["S_min"], row["S_max"] = S.min(), S.max()
+            t0 = np.nan
+            # need enough distinct n_sweeps and strictly positive timings
+            if len(S) >= min_points and np.all(t > 0):
+                _, t0 = np.polyfit(S, t, 1, w=1.0 / t)
+            row[f"t0_raw_{tag}"] = t0
         rows.append(row)
-    return pd.DataFrame(rows)
+    fits = pd.DataFrame(rows)
 
+    # 2) average t0 over beta, for each (N, rho, alpha, method)
+    for tag in ("nb", "ov"):
+        fits[f"t0_{tag}"] = (
+            fits.groupby(["N", "rho", "alpha"])[f"t0_raw_{tag}"].transform("mean")
+        )
+
+    # 3) refit t1 with t0 fixed (weighted least squares, weights 1/t)
+    #    minimising sum(((t - t0 - S*t1) / t)^2) gives the closed form below
+    for tag, col in (("nb", c_nb), ("ov", c_ov)):
+        t1s, fr, s1 = [], [], []
+        for _, r in fits.iterrows():
+            # timings of this exact cell
+            g = d[(d.N == r.N) & np.isclose(d.rho, r.rho)
+                  & np.isclose(d.alpha, r.alpha) & np.isclose(d.beta, r.beta)]
+            S = g["n_sweeps"].to_numpy(float)
+            t = g[col].to_numpy(float)
+            t0 = r[f"t0_{tag}"]
+            if np.isfinite(t0) and len(S):
+                t1 = np.sum((t - t0) * S / t**2) / np.sum(S**2 / t**2)
+            else:
+                t1 = np.nan
+            t1s.append(t1)
+            # fraction of the total time spent in init at S_max
+            fr.append(t0 / (t0 + t1 * S.max()) if t1 > 0 else np.nan)
+            # n_sweeps needed for t0 / t(S) < 1 %
+            s1.append(max(99 * t0 / t1, 0) if t1 > 0 else np.nan)
+        fits[f"t1_{tag}"] = t1s
+        fits[f"init_frac_Smax_{tag}"] = fr
+        fits[f"S_for_1pct_{tag}"] = s1
+
+    fits["S_min"] = d["n_sweeps"].min()
+    fits["S_max"] = d["n_sweeps"].max()
+    return fits
 
 # --------------------------------------------------------------------------- color scale
 

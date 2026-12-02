@@ -151,7 +151,7 @@ void HopfieldModel::compute_overlaps(){
     for (int mu=0; mu<P; mu++){
         for (int r=0; r<n_bits; r++){
             for (int spin=0; spin<N; spin++){
-                overlaps[mu *n_bits +r]+=spins_set[r*N+spin]*patterns[spin * P * n_bits + mu * n_bits+ r];
+                overlaps[mu *n_bits +r]+=spins_set[spin * n_bits + r]*patterns[spin * P * n_bits + mu * n_bits+ r];
             }
         }
  

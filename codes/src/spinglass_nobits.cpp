@@ -20,7 +20,7 @@ int SpinGlassNoBits::DeltaE(int spin, int r) {
     int sum = 0;
     for (int k = 0; k < neighbors[spin].size(); ++k) {
         int j = neighbors[spin][k];                
-        sum += spins_set[r*N+j]*couplings[spin][k][r];
+        sum += spins_set[j * n_bits + r]*couplings[spin][k][r];
     }
     return spins_set[r*N+spin] * sum;
 }
@@ -36,14 +36,14 @@ void SpinGlassNoBits::DeltaE_all(int spin, std::vector<int>& delta_E) {
 
         for (int r = 0; r < n_bits; ++r) {
 
-            delta_E[r] += spins_set[r * N + j] * couplings[spin][k][r];
+            delta_E[r] += spins_set[j * n_bits + r] * couplings[spin][k][r];
         }
     }
 
     // Multiply by central spin
     for (int r = 0; r < n_bits; ++r) {
 
-        delta_E[r] *= spins_set[r * N + spin];
+        delta_E[r] *= spins_set[spin * n_bits + r];
     }
 }
 
@@ -75,7 +75,7 @@ void SpinGlassNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, i
                 const int dE = delta_E[r];
 
                 if (dE <= 0 || rng >= dE) {
-                    spins_set[r * N + spin] *= -1;
+                    spins_set[spin * n_bits + r] *= -1;
                 }
             }
         }
@@ -113,11 +113,11 @@ void SpinGlassNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double fr
                 const int dE = delta_E[r];
 
                 if (dE <= 0) {
-                    spins_set[r * N + spin] *= -1;
+                    spins_set[spin * n_bits + r] *= -1;
                 } else {
                     const int rng = randomNumber(ran, degrees[spin]);
                     if (rng >= dE)
-                        spins_set[r * N + spin] *= -1;
+                        spins_set[spin * n_bits + r] *= -1;
                 }
             }
         }

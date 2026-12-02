@@ -83,7 +83,7 @@ void SimulationBase::GetMagnetizations(vector<double>& magnetizations){
     for (int r = 0; r < n_bits; ++r){
         double sum = 0.0;
         for (int i = 0; i < N; ++i){
-            sum += spins_set[r * N + i];
+            sum += spins_set[i * n_bits + r];
         }
         magnetizations[r] = sum / N;
     }
@@ -97,7 +97,7 @@ void SimulationBase::PackSpinConfigurations(vector<vector<uint64_t>>& configs){
     vector<int> binary(N);
     for (int r = 0; r < n_bits; ++r){
         for (int i = 0; i < N; ++i)
-            binary[i] = (spins_set[r * N + i] > 0) ? 1 : 0;
+            binary[i] = (spins_set[i * n_bits + r]; > 0) ? 1 : 0;
 
         for (int b = 0; b < n_blocks; ++b){
             int start = b * BITS_PER_BLOCK;

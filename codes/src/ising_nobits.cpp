@@ -38,13 +38,13 @@ void IsingNoBits::DeltaE_all(int spin, std::vector<int>& delta_E) {
         // replica loop is contiguous in memory
         for (int r = 0; r < n_bits; ++r) {
 
-            delta_E[r] += spins_set[r * N + j];
+            delta_E[r] += spins_set[j * n_bits + r];
         }
     }
 
     // multiply by central spin
     for (int r = 0; r < n_bits; ++r) {
-        delta_E[r] *= spins_set[r * N + spin];
+        delta_E[r] *= spins_set[spin * n_bits + r];
     }
 }
 
@@ -76,7 +76,7 @@ void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int b
                 const int dE = delta_E[r];
 
                 if (dE <= 0 || rng >= dE) {
-                    spins_set[r * N + spin] *= -1;
+                    spins_set[spin * n_bits + r]; *= -1;
                 }
             }
         }
@@ -114,11 +114,11 @@ void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, 
                 const int dE = delta_E[r];
 
                 if (dE <= 0) {
-                    spins_set[r * N + spin] *= -1;
+                    spins_set[spin * n_bits + r]; *= -1;
                 } else {
                     const int rng = randomNumber(ran, degrees[spin]);
                     if (rng >= dE)
-                        spins_set[r * N + spin] *= -1;
+                        spins_set[spin * n_bits + r]; *= -1;
                 }
             }
         }
