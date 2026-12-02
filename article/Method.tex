@@ -327,10 +327,8 @@ This flip condition only requires summing over the patterns and over the non-nei
 In a dense network, where $\langle n_k \rangle\ \gg p$, this is significantly faster than the direct computation, reducing the computational cost from $\mathcal{O}(N)$ to $\mathcal{O}(p+ N - \langle n_k \rangle)=\mathcal{O}(N(\alpha +1 - \rho))$. The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \geq \alpha + 1/2$, with $\rho$ the density of the network.
 In the case of a fully-connected network, the flip condition \eqref{eq:bitwise_flip_overlap} becomes:
 \begin{equation}
-\begin{aligned}
-   q+ 2N \sum_{\mu=1}^p C_k^\mu +  &\sum_{\mu=1}^p \tilde{M}^\mu \geq \\ & p (N-1) + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu,
+   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu \geq p (N-1) + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu,
     \label{eq:bitwise_flip_overlap_FC}
-\end{aligned}
 \end{equation}
 and no summation over the non-neighbors is required. This implementation is given in \Cref{alg:Hopfield_bitwise_overlaps} of the Supplementary Material.
 
