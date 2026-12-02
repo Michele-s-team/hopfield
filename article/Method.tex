@@ -180,10 +180,7 @@ The bitwise implementation is a structural optimization of the data representati
 We show here the standard implementation of the Metropolis algorithm, which will be broadly shared across all models.\\
 If $\Delta E_k \leq 0$ the flip is accepted. Else, the flip condition $r \leq e^{-\beta \Delta E_k}$, yields:
 \begin{equation}
-\begin{aligned}
-  -\frac{1}{\beta}\log r &\geq \Delta E_k\\
-  -\frac{1}{\beta \kappa}\log r &\geq \Delta_k,\\
-\end{aligned}
+  -\frac{1}{\beta \kappa}\log r \geq \Delta_k
 \label{eq:flip_condition}
 \end{equation}
 with
