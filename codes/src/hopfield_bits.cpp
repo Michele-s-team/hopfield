@@ -461,14 +461,32 @@ bool HopfieldBits::check_shifted_overlaps_consistency(int sweep, int step) {
 // Dispatches to the fastest sweep variant depending on the mean density
 // of the interaction graph, compared against the pattern-loading ratio
 // alpha = P/N (see report theory: overlap formulation pays off once
-// alpha + 1/2 <= rho).
+// the condtion is fulfilled
 void HopfieldBits::runSweeps(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
-    double alpha = (double)P / N;
+    const double alpha = (double)P / N;
 
-    double mean_degree  = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
-    double rho = mean_degree / (N-1);
+    const double mean_degree = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
+    const double rho = mean_degree / (N - 1);
 
-    if ((5.0/6.0) * alpha + 0.5 <= rho) {
+    double beta = getBeta();
+
+    // Unit costs
+    const double c_j  = std::log2(P);
+    const double c_mu = std::log2(N);
+    const double c_u  = 3.0;
+    const double c_es = c_u;
+
+    // Escape probability
+    const double Pesc = std::exp(-2.0 * beta * alpha * rho * (N - 1));
+
+    // Estimated computational costs
+    const double T_neigh = (1.0 - Pesc) * rho * c_j;
+
+    const double T_over =
+        (1.0 - Pesc) * ((1.0 - rho) * c_j + alpha * (c_mu + c_u))
+        + Pesc * alpha * c_es;
+
+    if (T_neigh >= T_over) {
         // Dense graph: overlap formulation over non-neighbors is cheaper
         runSweeps_overlaps(ran, save, freq, burn_in, talk);
     } else {

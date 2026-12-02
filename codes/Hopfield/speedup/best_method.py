@@ -322,7 +322,6 @@ def heatmap_ratio(kind, df, zcol, beta, name, label, title, outdir, curve=True, 
 
             side2 = np.where(T_neigh >= T_over, 1.0, 0.0)
 
-        # Coûts unitaires (par construction : c_n = c_nn = c_a ; c_f >= c_a)
         c_n  = 1
         c_nn = 0.75 * c_n
         c_a  = 1.1 * c_n   # un terme pattern

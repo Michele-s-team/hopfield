@@ -253,7 +253,27 @@ void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, in
     const double mean_degree = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
     const double rho = mean_degree / (N - 1);
 
-    if (alpha + 0.5 <= rho) {
+    double beta=getBeta();
+
+    // Unit costs
+    const double c_n  = 1.0;
+    const double c_nn = 0.75 * c_n;
+    const double c_a  = 1.1 * c_n;
+    const double c_f  = 0.6 * c_n;
+    const double c_es = 0.6 * c_n;
+
+     // Probabilities
+    const double Pesc = std::exp(-2.0 * beta * alpha * rho * (N - 1));
+    const double t = beta * std::sqrt(alpha * rho);
+    const double Pflip = 1.0 / std::sqrt(1.0 + 1.6 * t + 3.27 * t * t);
+
+    const double T_neigh = (1.0 - Pesc) * rho * c_n;
+
+    const double T_over =
+        (1.0 - Pesc) * ((1.0 - rho) * c_nn + alpha * (c_a + Pflip * c_f))
+        + Pesc * alpha * c_es;
+
+    if (T_neigh >= T_over) {
         // Dense graph: overlap formulation is cheaper
         runSweepsSharedRNG_overlaps(ran, save, freq);
     } else {
@@ -267,7 +287,23 @@ void HopfieldNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double fre
     const double mean_degree = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
     const double rho = mean_degree / (N - 1);
 
-    if (alpha + 0.5 <= rho) {
+    double beta=getBeta();
+    
+    // Unit costs
+    const double c_n  = 1.0;
+    const double c_nn = 0.75 * c_n;
+    const double c_a  = 1.1 * c_n;
+    const double c_f  = 0.6 * c_n;
+
+    // Flip probability
+    const double t = beta * std::sqrt(alpha * rho);
+    const double Pflip = 1.0 / std::sqrt(1.0 + 1.6 * t + 3.27 * t * t);
+
+    // Estimated computational costs
+    const double T_neigh = rho * c_n;
+    const double T_over = alpha * (c_a + Pflip * c_f) + (1.0 - rho) * c_nn;
+
+    if (T_neigh >= T_over) {
         // Dense graph: overlap formulation is cheaper
         runSweepsIndependentRNG_overlaps(ran, save, freq);
     } else {
