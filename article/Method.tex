@@ -293,12 +293,13 @@ Then,
 \begin{align*}
     S_kh_k &=
     \sum_{i \in \partial k} G_{ki} S_i S_k \\
-    &= \sum_{\mu=1}^p \xi_k^\mu  S_k \left(M^\mu - \sum_{\substack{i \notin \partial k \\ i \neq k}}\xi_i^\mu S_i - \xi_k^\mu S_k \right)\\
-    &= \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu -  \sum_{\mu=1}^p \sum_{\substack{i \notin \partial k \\ i \neq k}} \xi_k^\mu \xi_i^\mu S_k S_i - \sum_{\mu=1}^p \left(\xi_k^\mu S_k \right) ^2.
+    &= \sum_{\mu=1}^p \xi_k^\mu  S_k \left(M^\mu - \sum_{\substack{i \in \overline{\partial k}}}\xi_i^\mu S_i - \xi_k^\mu S_k \right)\\
+    &= \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu -  \sum_{\mu=1}^p \sum_{\substack{i \in \overline{\partial k}}} \xi_k^\mu \xi_i^\mu S_k S_i - \sum_{\mu=1}^p \left(\xi_k^\mu S_k \right) ^2,
 \end{align*}
+with $\overline{\partial k} = \{1,\dots,N\} \setminus (\partial k \cup \{k\})$ the set of non-neighbors of the spin $k$.
 The second sum is simply the sum $G_{ki} S_i S_k$ over the non-neighbors of $k$. Each term of the last sum is equal to 1. The flip condition is thus:
 \begin{equation}
- q+p  \geq \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu - \sum_{\substack{i \notin \partial k \\ i \neq k}} G_{ki} S_i S_k.
+ q+p  \geq \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu - \sum_{\substack{i \in \overline{\partial k}}} G_{ki} S_i S_k.
 \end{equation}
 The bitwise implementation of this condition requires that all quantities are positive. We thus define the shifted extensive overlaps
 $ \tilde{M}^\mu = M^\mu + N$, $\tilde{M}^\mu \in[0, 2N]$. Then, writing $S_k \xi_k^\mu = 2 C_k^\mu -1$ with $C_k^\mu = B_k \odot X_k^\mu$, $X_k^\mu $ being the binary counterpart of $\xi_k^\mu$,
@@ -311,15 +312,15 @@ $ \tilde{M}^\mu = M^\mu + N$, $\tilde{M}^\mu \in[0, 2N]$. Then, writing $S_k \xi
 Using the previous decomposition of $G_{ki} S_i S_k$:
 \begin{widetext}
 \begin{equation*}
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} G_{ki} S_i S_k= -
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} \tilde{G}_{ki} +
-  2 \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik} \wedge \tilde{G}_{ki} - 2p
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik}
+    \sum_{\substack{i \in \overline{\partial k}}} G_{ki} S_i S_k= -
+    \sum_{\substack{i \in \overline{\partial k}}} \tilde{G}_{ki} +
+  2 \sum_{\substack{i \in \overline{\partial k}}} C_{ik} \wedge \tilde{G}_{ki} - 2p
+    \sum_{\substack{i \in \overline{\partial k}}} C_{ik}
     +(N-n_k-1)p.
 \end{equation*}
 The overall bitwise flip condition is thus:
 \begin{equation}
-   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu +   2 \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik} \wedge \tilde{G}_{ki} \geq  p n_k + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu +\sum_{\substack{i \notin \partial k \\ i \neq k}} \tilde{G}_{ki} + 2p \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik}.
+   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu +   2 \sum_{\substack{i \in \overline{\partial k}}} C_{ik} \wedge \tilde{G}_{ki} \geq  p n_k + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu +\sum_{\substack{i \in \overline{\partial k}}} \tilde{G}_{ki} + 2p \sum_{\substack{i \in \overline{\partial k}}} C_{ik}.
     \label{eq:bitwise_flip_overlap}
 \end{equation}
 \end{widetext}
