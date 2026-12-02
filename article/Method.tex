@@ -237,14 +237,40 @@ And the flip condition becomes:
 \end{equation}
 with $h_k =  \sum_{i \in \partial k }G_{ki}S_i$ the local field and $q = \lfloor \theta \rfloor = \left\lfloor -\frac{N}{2\beta} \log r \right\rfloor$.
 
-The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation.
-We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
+Remembering that $S_i$ is actually an array containing $64$ replicas of the same spin, we write $S_i = -1 + 2B_i$, with $B_i$ a \Bits. The sum hence becomes:
+\begin{equation*}
+\begin{aligned}
+  S_k S_i&= (-1+2B_k)(-1+2B_i)\\
+                          &= 1-2 (B_k+B_i) +4 B_k.B_i,\\
+\end{aligned}
+\end{equation*}
+We show in Table~\ref{tab:XNOR} that the term in the sum can be re-written using the XNOR ($\odot$) logical operator.
+
+\nolinenumbers
+\begin{table}[h]
+\centering
+\begin{tabular}{cc||c|c|c}
+\hline
+$b_k$ & $b_i$ & $1- 2 (b_k+b_i) +4 b_k.b_i$ &  ${b_k \odot b_i}$ & $2{b_k \odot b_i} -1 $ \\
+\hline
+0 & 0 & $ \phantom{-}1$ & 1 & $\phantom{-}1$ \\
+0 & 1 & $-1$ & 0  & $-1$ \\
+1 & 0 & $-1$ & 0 &  $-1$ \\
+1 & 1 & $\phantom{-}1$ & 1 & $\phantom{-}1$\\
+\hline
+\end{tabular}
+\caption{The summed term can be simplified using a XNOR operator.}
+\label{tab:XNOR}
+\end{table}
+\linenumbers
+
+Thus, $ S_k S_i= 2 C_{k1} -1 $, with , $C_{ki}={B_k \odot B_i}$ where $\odot$ denotes the bitwise XNOR operation applied to the corresponding bits of each \Bits. The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation. We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
 \begin{align*}
     \sum_{i \in \partial k} G_{ki} S_i S_k &= \sum_{i \in \partial k}(\tilde{G}_{ki}-p)(2C_{ik}-1)\\
     &= -\sum_{i \in \partial k} \tilde{G}_{ki} + 2\sum_{i \in \partial k}
      C_{ik}(\tilde{G}_{ki}-p) + n_k p,
 \end{align*}
-with $C_{ki}= B_k \odot B_i$, where $\odot$ denotes the bitwise XNOR operation (the bit of replica $r$ is $1$ when $s_k^{(r)}=s_i^{(r)}$ and $0$ otherwise), and $n_k = |\partial k|$ the degree of spin $k$.
+with $n_k = |\partial k|$ the degree of spin $k$.
 The bitwise flip test is then:
 \begin{equation}
    q+ \sum_{i \in \partial k} \tilde{G}_{ki} + 2p\sum_{i \in \partial k} C_{ki} \geq  pn_k+
@@ -319,7 +345,7 @@ The overall bitwise flip condition is thus:
 \end{equation}
 \end{widetext}
 This flip condition only requires summing over the patterns and over the non-neighbors of the considered neuron, rather than over its full neighborhood.
-In a dense network, where $|\partial k| \gg p$, this is significantly faster than the direct computation, reducing the computational cost from $\mathcal{O}(N)$ to $\mathcal{O}(p+ |\overline{\partial k} |)=\mathcal{O}(\alpha N+ |\overline{\partial k} |)$. The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \geq \alpha + 1/2$, with $\rho$ the density of the network.
+In a dense network, where $\langle n_k \rangle\ \gg p$, this is significantly faster than the direct computation, reducing the computational cost from $\mathcal{O}(N)$ to $\mathcal{O}(p+ N - \langle n_k \rangle)=\mathcal{O}(N(\alpha +1 - \rho))$. The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \geq \alpha + 1/2$, with $\rho$ the density of the network.
 In the case of a fully-connected network, the flip condition \eqref{eq:bitwise_flip_overlap} becomes:
 \begin{equation}
 \begin{aligned}
