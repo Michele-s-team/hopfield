@@ -35,6 +35,8 @@ public:
 
 private:
 
+    void compute_escapes(vector<int>&, bool talk=false);
+
     enum class SweepMode { NEIGHBORS, OVERLAPS, OVERLAPS_NON_NEIGHBORS };
 
     void DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E);

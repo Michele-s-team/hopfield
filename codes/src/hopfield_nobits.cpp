@@ -76,6 +76,50 @@ void HopfieldNoBits::FlipSpin(int spin, int r, SweepMode mode) {
     spins_set[r * N + spin] *= -1;
 }
 
+
+void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool talk){
+
+    auto beta = getBeta();
+
+    double mean_degree  = std::accumulate(degrees.begin(), degrees.end(), 0.0) / degrees.size();
+    double rho = mean_degree / (N-1); 
+    double desired_escape_ratio=0.05;
+
+    bool condition = beta*rho*sqrt(P)<= log(1.0 / desired_escape_ratio)* sqrt(M_PI/2)/2;
+
+    if (condition){
+        if (talk) cout <<"compute tight escape conditions"<<endl;
+        auto t1 = std::chrono::steady_clock::now();
+        initCouplings();             // computed twice if the method is neighbors-based, not a huge issue as 
+                                         // "condition" is only fulfilled at low density
+        
+        auto t2 = std::chrono::steady_clock::now();
+        for (int spin = 0; spin < N; ++spin) {
+            vector<int> acc(n_bits, 0);
+            for (int k = 0; k < degrees[spin]; ++k)
+                for (int r = 0; r < n_bits; ++r) {
+                    acc[r] += abs(couplings[spin][k * n_bits + r]);                  
+                }
+            max_escape_threshold[spin] = *max_element(acc.begin(), acc.end());
+        }
+
+        auto t3 = std::chrono::steady_clock::now();
+        auto ms = [](auto a, auto b){ return std::chrono::duration<double, std::milli>(b-a).count(); };
+       
+
+        int mean_escape_threshold = static_cast<int>(accumulate(max_escape_threshold.begin(),
+                                                    max_escape_threshold.end(), 0LL)
+                                                    / static_cast<double>(max_escape_threshold.size()));
+
+        if (talk) cout << "mean escape condition across all spins: " << mean_escape_threshold << endl;
+    }
+    else{
+        if (talk) cout << "loose escape threshold (P*degree), init skipped" << endl;
+        for (int i=0; i<N; i++){max_escape_threshold[i]=P*degrees[i];}
+
+    }
+  }
+
 // =====================================================
 // CORE SWEEP LOOPS (mode-agnostic)
 // =====================================================
@@ -87,15 +131,18 @@ void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double fre
 
     std::vector<int> delta_E(n_bits);
 
+    vector<int> max_escape_threshold(N);
+    compute_escapes(max_escape_threshold);
+
     if (save){SaveSpinConfigurations(0);}
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
         for (int step = 0; step < N; ++step) {
             const int spin = gsl_rng_uniform_int(ran, N);
             const int deg_spin = degrees[spin];
-            const int rng = randomNumber(ran, P * deg_spin, N);
+            const int rng = randomNumber(ran, max_escape_threshold[spin], N);
 
-            if (rng >= P * deg_spin) {
+            if (rng >= max_escape_threshold[spin]) {
                 // Same threshold shared by every replica: unconditional flip
                 for (int r = 0; r < n_bits; ++r)
                     FlipSpin(spin, r, mode);

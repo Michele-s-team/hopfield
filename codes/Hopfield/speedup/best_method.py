@@ -44,7 +44,7 @@ N = 32 * 32
 # Plot range (inclusive). None = no restriction.
 #   e.g. ALPHA_RANGE = (0.05, 0.3)    RHO_RANGE = (0.5, 1.0)
 ALPHA_RANGE = (0.05, 0.6)
-RHO_RANGE = (0.45, 0.9)
+RHO_RANGE = (0.3, 1)
 KEY = ["N", "rho", "alpha", "beta"]
 PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$"}
 
