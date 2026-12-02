@@ -281,7 +281,7 @@ We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than t
 \end{equation}
 where $n_k$ is the degree of spin $k$. The detailed calculations are presented in the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
 
-The bitwise implementation of the Metropolis algorithm on the Hopfield network is given in \Cref{alg:Hopfield_bitwise} of the Supplementary Material, with $\mathrm{LHS}$ and $\mathrm{RHS}$ referring to the left and right-hand sides of eq~\eqref{eq:flip_condition_hopfield_bitwise}.
+The bitwise implementation of the Metropolis algorithm on the Hopfield network is given in \ref{S-alg:Hopfield_bitwise_neighbors} of the Supplementary Material, with $\mathrm{LHS}$ and $\mathrm{RHS}$ referring to the left and right-hand sides of eq~\eqref{eq:flip_condition_hopfield_bitwise}.
 \FloatBarrier
 \subsubsection{Reducing complexity in dense networks using overlaps}
 In the case of a fully-connected network, summing over the neighbors of $k$ amounts to sum over the entirety of the network, yielding a complexity of $\mathcal{O}(N)$ in itself. In order to reduce this complexity, one can also make use of the overlap to compute the neuron flip condition. We define the extensive overlap:
@@ -330,6 +330,6 @@ In the case of a fully-connected network, the flip condition \eqref{eq:bitwise_f
    q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu \geq p (N-1) + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu,
     \label{eq:bitwise_flip_overlap_FC}
 \end{equation}
-and no summation over the non-neighbors is required. This implementation is given in \Cref{alg:Hopfield_bitwise_overlaps} of the Supplementary Material.
+and no summation over the non-neighbors is required. This implementation is given in \ref{S-alg:Hopfield_bitwise_overlaps} of the Supplementary Material.
 
 

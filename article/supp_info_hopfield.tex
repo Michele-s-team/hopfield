@@ -80,6 +80,7 @@ However, it requires summing over the patterns, thus introducing  an additional 
 \nolinenumbers
 \DontPrintSemicolon
 \caption{Bitwise Hopfield Metropolis using shifted overlaps}
+\label{alg:Hopfield_bitwise_overlaps}
 
 \KwIn{Bit-replicated spins $\{B_i\}$, patterns $\{X_i^\mu\}$, shifted overlaps $\{\tilde{M}^\mu\}$, shifted couplings $\{\tilde{G}_{ij}\}$, neighbor lists $\partial i$, number of patterns $p$}
 \KwOut{Updated spin configurations $\{B_i\}$}
@@ -222,7 +223,6 @@ $\mathtt{UnsignedInt}\
     }
 }
 }
-\label{alg:Hopfield_bitwise_overlaps}
 \end{algorithm}
 \linenumbers
 \subsection{Probability of the escape condition}
