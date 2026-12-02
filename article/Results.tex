@@ -64,7 +64,7 @@ with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
 \subsection{Performance test - Speedup}
 
 \nolinenumbers
-\begin{figure}[t]
+\begin{figure}[b]
 \centering
 
 \includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_alpha.pdf}
@@ -94,8 +94,6 @@ with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
 \end{figure}
 \linenumbers
 
-\FloatBarrier
-\subsection{Performance test - speedup}
 We present in \Cref {fig:speedup_hopfield} the performance analysis of the code obtained with the implementation presented in \Cref{alg:Hopfield_bitwise} of the Supplementary Material. Several values of $\alpha$ and lattice sizes have been tested for an evolution of $2^{10}$ sweeps each.
 Subfigure (\subref{fig:sweep_time_vs_N_hopfield}) confirms that both implementations have complexities $\mathcal{O}\left(N \cdot N_\text{neighbors}\right)\sim \mathcal{O}\left(N^2\right)$ per sweep.
 
