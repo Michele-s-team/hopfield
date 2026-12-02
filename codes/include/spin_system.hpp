@@ -23,7 +23,7 @@ protected:
     vector<vector<int>> neighbors;      // neighbors[i] = liste of neighbors of each spins
     vector<vector<int>> non_neighbors;  // non neighbors of i
     vector<int> degrees;                // number of neighbors for each spin
-    vector<int> spins_set;              // spin configurations (±1), shape: [N * n_bits]: [configurations 1 for all spins, configurations 2 for all spins ...]
+    vector<int> spins_set;              // spin configurations (±1), shape: [n_bits * N]: [spin 1 realisation 1, spin 2 realisation 1...., spin N realisation n_bits-1]
 
 public:
    
