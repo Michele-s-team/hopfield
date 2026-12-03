@@ -151,16 +151,13 @@ int main() {
 
         #pragma omp critical(print_info)
         {
-            cout << "\n============ Hopfield 2D Model ============\n";
-            cout << "  Run:         " << job.run << "/" << nb_runs << "\n";
-            cout << "  Lattice:     " << job.L << " x " << job.L << " = " << N << "\n";
-            cout << "  Alpha:       " << job.alpha << " (P = " << P << ")\n";
-            cout << "  Temperature: " << job.temperature << " (beta = " << beta << ")\n";
-            cout << "  Rho:         " << rho << "\n";
-            cout << "  Sweeps:      " << N_sweeps << "\n";
-            cout << "  Repetitions: " << n_rep << "\n";
-            cout << "  Thread:      " << omp_get_thread_num() << "\n";
-            cout << "============================================\n" << flush;
+            cout << "  Run:         " << job.run << "/" << nb_runs
+                 << " | N=" << N
+                 << " | alpha=" << job.alpha << " (P=" << P << ")"
+                 << " | T=" << job.temperature
+                 << " | rho=" << rho
+                 << " | N_sweeps=" << N_sweeps
+                 << " | thread=" << omp_get_thread_num() << '\n';
         }
 
         BitsNeighbors  bits_nb(N, beta, N_sweeps, P);
@@ -221,6 +218,8 @@ int main() {
 
         // Reset helpers: initial state of repetition i (same i for all methods).
         // Each one also records the "before evolution" snapshot.
+        // For the bitwise models, toCanonical() refreshes the unpacked spins_set
+        // from the packed bits; without it getSpinsConfig() returns a stale state.
         auto reset_cn = [&](int i) {
             classic.initSpinsFromConfig(init_cfg[i]);
             start_cn[i] = classic.getSpinsConfig();
@@ -231,17 +230,18 @@ int main() {
         };
         auto reset_nb = [&](int i) {
             bits_nb.initSpinsFromConfigBits(init_bits[i]);
+            bits_nb.toCanonical();
             start_bn_cfg[i]  = bits_nb.getSpinsConfig();
             start_bn_bits[i] = bits_nb.getSpinsConfigBits();
         };
         auto reset_ov = [&](int i) {
             bits_ov.initSpinsFromConfigBits(init_bits[i]);
+            bits_ov.toCanonical();
             start_bo_cfg[i]  = bits_ov.getSpinsConfig();
             start_bo_bits[i] = bits_ov.getSpinsConfigBits();
         };
 
-        // "After evolution" snapshots. For the bitwise models we call
-        // toCanonical() first, mirroring what is done after initSpinsBits().
+        // "After evolution" snapshots (same toCanonical() logic for bits).
         auto post_cn = [&](int i) { end_cn[i] = classic.getSpinsConfig(); };
         auto post_co = [&](int i) { end_co[i] = classic.getSpinsConfig(); };
         auto post_nb = [&](int i) {
@@ -272,14 +272,10 @@ int main() {
         }, post_ov));
 
         // ── Consistency checks (outside every timed region) ──────────────────
-
-        // Compare two unpacked configs with IO.check_equality_configs.
-        // `a` is passed as "nobits" and `b` as "bits".
-        // The whole block is in a critical section so that outputs of
-        // different threads do not interleave.
-       // Compares two configurations; prints only on failure. Returns true if identical.
+        // Compares two unpacked configs; prints only on failure.
+        // Returns true if identical.
         auto check_pair = [&](const char* stage, const char* label, int rep,
-                            const CfgT& a, const CfgT& b) -> bool {
+                              const CfgT& a, const CfgT& b) -> bool {
 
             const bool ok = IO.check_equality_configs(a, b, N);
 
@@ -287,9 +283,9 @@ int main() {
                 #pragma omp critical(print_check)
                 {
                     cout << "[FAILED] run " << job.run
-                        << " rep " << rep
-                        << " | " << stage
-                        << " | " << label << "\n";
+                         << " rep " << rep
+                         << " | " << stage
+                         << " | " << label << "\n";
                 }
             }
 
@@ -300,7 +296,11 @@ int main() {
         bool all_ok_after  = true;
 
         for (int i = 0; i < n_rep; ++i) {
-            // BEFORE evolution
+            // BEFORE evolution: every model against the reference, then across models
+            all_ok_before &= check_pair("before", "nobits(neighbors) vs init",             i, start_cn[i],     init_cfg[i]);
+            all_ok_before &= check_pair("before", "nobits(overlaps)  vs init",             i, start_co[i],     init_cfg[i]);
+            all_ok_before &= check_pair("before", "bits(neighbors)   vs init",             i, start_bn_cfg[i], init_cfg[i]);
+            all_ok_before &= check_pair("before", "bits(overlaps)    vs init",             i, start_bo_cfg[i], init_cfg[i]);
             all_ok_before &= check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, start_cn[i],     start_co[i]);
             all_ok_before &= check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, start_bn_cfg[i], start_bo_cfg[i]);
             all_ok_before &= check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, start_cn[i],     start_bn_cfg[i]);
@@ -315,8 +315,8 @@ int main() {
 
         #pragma omp critical(print_check)
         {
-            if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution) ===\n";
-            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution) ===\n";
+            if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution) | run " << job.run << " ===\n";
+            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution)  | run " << job.run << " ===\n";
         }
 
         // Speedups from medians (robust to outliers)
