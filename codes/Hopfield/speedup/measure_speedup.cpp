@@ -120,14 +120,17 @@ int main() {
 
     const int nb_runs = jobs.size();
 
-    // Header: classic = nobits, bitwise = bits; 4 stats per method
+    // Header: 6 methods (classic = nobits, indep/shared RNG; bitwise), 4 stats each
     ofstream out(out_path);
     out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
-    for (const char* m : {"classic_neighbors", "classic_overlaps",
+    for (const char* m : {"classic_indep_neighbors", "classic_indep_overlaps",
+                          "classic_shared_neighbors", "classic_shared_overlaps",
                           "bitwise_neighbors", "bitwise_overlaps"})
         for (const char* s : {"mean", "min", "max", "median"})
             out << ",t_" << m << "_" << s;
-    out << ",speedup_neighbors,speedup_overlaps,t_bitwise_overlaps_over_neighbors\n";
+    out << ",speedup_indep_neighbors,speedup_indep_overlaps"
+        << ",speedup_shared_neighbors,speedup_shared_overlaps"
+        << ",t_bitwise_overlaps_over_neighbors\n";
     out << setprecision(10);
     out.flush();
 
@@ -151,7 +154,7 @@ int main() {
 
         #pragma omp critical(print_info)
         {
-            cout << "  Run:         " << job.run << "/" << nb_runs
+            cout << "  Run: " << job.run << "/" << nb_runs
                  << " | N=" << N
                  << " | alpha=" << job.alpha << " (P=" << P << ")"
                  << " | T=" << job.temperature
@@ -162,13 +165,11 @@ int main() {
 
         BitsNeighbors  bits_nb(N, beta, N_sweeps, P);
         BitsOverlaps   bits_ov(N, beta, N_sweeps, P);
-        HopfieldNoBits classic(N, beta, N_sweeps, P);
+        HopfieldNoBits classic(N, beta, N_sweeps, P);   // used for indep AND shared RNG
 
-        // Config types (decayed, in case the getters return references)
         using CfgT     = decay_t<decltype(bits_nb.getSpinsConfig())>;
         using CfgBitsT = decay_t<decltype(bits_nb.getSpinsConfigBits())>;
 
-        // check_equality_configs takes const vector<int>&
         static_assert(is_same<CfgT, vector<int>>::value,
                       "getSpinsConfig() is expected to return vector<int>");
 
@@ -181,7 +182,6 @@ int main() {
         const int k_eff = bits_nb.getDegrees()[0];
 
         // ── Patterns: drawn once (same disorder for all reps) ────────────────
-        // Rep 0 uses the original sequence (spins, canonical, patterns).
         gsl_rng_set(ran, seed_init_rep(job.run, 0));
         bits_nb.initSpinsBits(ran);
         bits_nb.toCanonical();
@@ -194,7 +194,6 @@ int main() {
         classic.initPatternsFromConfig(patterns);
 
         // ── One initial spin state per repetition ────────────────────────────
-        // Drawn on bits_nb, stored in both representations. Not timed.
         vector<CfgT>     init_cfg(n_rep);
         vector<CfgBitsT> init_bits(n_rep);
 
@@ -209,25 +208,22 @@ int main() {
         }
 
         // ── Snapshots for the consistency checks (all untimed) ───────────────
-        // start_* : state right after reset(i), before evolution
-        // end_*   : state right after the sweeps
-        // classic = unpacked config only; bits = unpacked + packed.
+        // naming: c = classic indep RNG, s = classic shared RNG, b = bitwise;
+        //         n = neighbors, o = overlaps
         vector<CfgT> start_cn(n_rep), start_co(n_rep), end_cn(n_rep), end_co(n_rep);
+        vector<CfgT> start_sn(n_rep), start_so(n_rep), end_sn(n_rep), end_so(n_rep);
         vector<CfgT> start_bn_cfg(n_rep), start_bo_cfg(n_rep), end_bn_cfg(n_rep), end_bo_cfg(n_rep);
         vector<CfgBitsT> start_bn_bits(n_rep), start_bo_bits(n_rep), end_bn_bits(n_rep), end_bo_bits(n_rep);
 
         // Reset helpers: initial state of repetition i (same i for all methods).
-        // Each one also records the "before evolution" snapshot.
-        // For the bitwise models, toCanonical() refreshes the unpacked spins_set
-        // from the packed bits; without it getSpinsConfig() returns a stale state.
-        auto reset_cn = [&](int i) {
+        auto reset_classic = [&](int i, vector<CfgT>& start) {
             classic.initSpinsFromConfig(init_cfg[i]);
-            start_cn[i] = classic.getSpinsConfig();
+            start[i] = classic.getSpinsConfig();
         };
-        auto reset_co = [&](int i) {
-            classic.initSpinsFromConfig(init_cfg[i]);
-            start_co[i] = classic.getSpinsConfig();
-        };
+        auto reset_cn = [&](int i) { reset_classic(i, start_cn); };
+        auto reset_co = [&](int i) { reset_classic(i, start_co); };
+        auto reset_sn = [&](int i) { reset_classic(i, start_sn); };
+        auto reset_so = [&](int i) { reset_classic(i, start_so); };
         auto reset_nb = [&](int i) {
             bits_nb.initSpinsFromConfigBits(init_bits[i]);
             bits_nb.toCanonical();
@@ -241,9 +237,11 @@ int main() {
             start_bo_bits[i] = bits_ov.getSpinsConfigBits();
         };
 
-        // "After evolution" snapshots (same toCanonical() logic for bits).
+        // "After evolution" snapshots
         auto post_cn = [&](int i) { end_cn[i] = classic.getSpinsConfig(); };
         auto post_co = [&](int i) { end_co[i] = classic.getSpinsConfig(); };
+        auto post_sn = [&](int i) { end_sn[i] = classic.getSpinsConfig(); };
+        auto post_so = [&](int i) { end_so[i] = classic.getSpinsConfig(); };
         auto post_nb = [&](int i) {
             bits_nb.toCanonical();
             end_bn_cfg[i]  = bits_nb.getSpinsConfig();
@@ -257,13 +255,19 @@ int main() {
 
         auto seed_of = [&](int i) { return seed_evol_rep(job.run, i); };
 
-        // ── 4 measurements, run in series, each repeated n_rep times ─────────
+        // ── 6 measurements, run in series, each repeated n_rep times ─────────
         const Stats s_cn = compute_stats(repeat_timed(n_rep, ran, seed_of, reset_cn, [&] {
             classic.runSweepsIndependentRNG_neighbors(ran, save, freq);
         }, post_cn));
         const Stats s_co = compute_stats(repeat_timed(n_rep, ran, seed_of, reset_co, [&] {
             classic.runSweepsIndependentRNG_overlaps(ran, save, freq);
         }, post_co));
+        const Stats s_sn = compute_stats(repeat_timed(n_rep, ran, seed_of, reset_sn, [&] {
+            classic.runSweepsSharedRNG_neighbors(ran, save, freq);
+        }, post_sn));
+        const Stats s_so = compute_stats(repeat_timed(n_rep, ran, seed_of, reset_so, [&] {
+            classic.runSweepsSharedRNG_overlaps(ran, save, freq);
+        }, post_so));
         const Stats s_bn = compute_stats(repeat_timed(n_rep, ran, seed_of, reset_nb, [&] {
             bits_nb.runSweeps_neighbors(ran, save, freq, burn_in);
         }, post_nb));
@@ -273,12 +277,9 @@ int main() {
 
         // ── Consistency checks (outside every timed region) ──────────────────
         // Compares two unpacked configs; prints only on failure.
-        // Returns true if identical.
-        auto check_pair = [&](const char* stage, const char* label, int rep,
+        auto check_pair = [&](const char* stage, const string& label, int rep,
                               const CfgT& a, const CfgT& b) -> bool {
-
             const bool ok = IO.check_equality_configs(a, b, N);
-
             if (!ok) {
                 #pragma omp critical(print_check)
                 {
@@ -288,40 +289,52 @@ int main() {
                          << " | " << label << "\n";
                 }
             }
-
             return ok;
+        };
+
+        struct Named { string name; const vector<CfgT>* v; };
+
+        // BEFORE evolution: all six models, against the reference and pairwise
+        const vector<Named> starts = {
+            {"classic-indep(nb)",  &start_cn},     {"classic-indep(ov)",  &start_co},
+            {"classic-shared(nb)", &start_sn},     {"classic-shared(ov)", &start_so},
+            {"bits(nb)",           &start_bn_cfg}, {"bits(ov)",           &start_bo_cfg}
+        };
+
+        // AFTER evolution: only bitwise and shared RNG
+        const vector<Named> ends = {
+            {"classic-shared(nb)", &end_sn},     {"classic-shared(ov)", &end_so},
+            {"bits(nb)",           &end_bn_cfg}, {"bits(ov)",           &end_bo_cfg}
         };
 
         bool all_ok_before = true;
         bool all_ok_after  = true;
 
         for (int i = 0; i < n_rep; ++i) {
-            // BEFORE evolution: every model against the reference, then across models
-            all_ok_before &= check_pair("before", "nobits(neighbors) vs init",             i, start_cn[i],     init_cfg[i]);
-            all_ok_before &= check_pair("before", "nobits(overlaps)  vs init",             i, start_co[i],     init_cfg[i]);
-            all_ok_before &= check_pair("before", "bits(neighbors)   vs init",             i, start_bn_cfg[i], init_cfg[i]);
-            all_ok_before &= check_pair("before", "bits(overlaps)    vs init",             i, start_bo_cfg[i], init_cfg[i]);
-            all_ok_before &= check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, start_cn[i],     start_co[i]);
-            all_ok_before &= check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, start_bn_cfg[i], start_bo_cfg[i]);
-            all_ok_before &= check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, start_cn[i],     start_bn_cfg[i]);
-            all_ok_before &= check_pair("before", "nobits(overlaps)  vs bits(overlaps)",   i, start_co[i],     start_bo_cfg[i]);
-
-            // AFTER evolution
-            all_ok_after &= check_pair("after", "nobits(neighbors) vs nobits(overlaps)", i, end_cn[i],     end_co[i]);
-            all_ok_after &= check_pair("after", "bits(neighbors)   vs bits(overlaps)",   i, end_bn_cfg[i], end_bo_cfg[i]);
-            all_ok_after &= check_pair("after", "nobits(neighbors) vs bits(neighbors)",  i, end_cn[i],     end_bn_cfg[i]);
-            all_ok_after &= check_pair("after", "nobits(overlaps)  vs bits(overlaps)",   i, end_co[i],     end_bo_cfg[i]);
+            for (size_t a = 0; a < starts.size(); ++a) {
+                all_ok_before &= check_pair("before", starts[a].name + " vs init", i,
+                                            (*starts[a].v)[i], init_cfg[i]);
+                for (size_t b = a + 1; b < starts.size(); ++b)
+                    all_ok_before &= check_pair("before", starts[a].name + " vs " + starts[b].name, i,
+                                                (*starts[a].v)[i], (*starts[b].v)[i]);
+            }
+            for (size_t a = 0; a < ends.size(); ++a)
+                for (size_t b = a + 1; b < ends.size(); ++b)
+                    all_ok_after &= check_pair("after", ends[a].name + " vs " + ends[b].name, i,
+                                               (*ends[a].v)[i], (*ends[b].v)[i]);
         }
 
         #pragma omp critical(print_check)
         {
-            if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution) | run " << job.run << " ===\n";
-            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution)  | run " << job.run << " ===\n";
+            if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution, all 6) | run " << job.run << " ===\n";
+            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution, shared vs bits) | run " << job.run << " ===\n";
         }
 
         // Speedups from medians (robust to outliers)
-        const double speedup_neighbors = s_cn.median / s_bn.median;
-        const double speedup_overlaps  = s_co.median / s_bo.median;
+        const double speedup_indep_nb  = s_cn.median / s_bn.median;
+        const double speedup_indep_ov  = s_co.median / s_bo.median;
+        const double speedup_shared_nb = s_sn.median / s_bn.median;
+        const double speedup_shared_ov = s_so.median / s_bo.median;
         const double ratio_bitwise     = s_bo.median / s_bn.median;
 
         #pragma omp critical(write_csv)
@@ -330,15 +343,20 @@ int main() {
                 << k_eff << "," << N_sweeps << "," << n_rep << ",";
             write_stats(out, s_cn); out << ",";
             write_stats(out, s_co); out << ",";
+            write_stats(out, s_sn); out << ",";
+            write_stats(out, s_so); out << ",";
             write_stats(out, s_bn); out << ",";
             write_stats(out, s_bo); out << ",";
-            out << speedup_neighbors << "," << speedup_overlaps << "," << ratio_bitwise << "\n";
+            out << speedup_indep_nb << "," << speedup_indep_ov << ","
+                << speedup_shared_nb << "," << speedup_shared_ov << ","
+                << ratio_bitwise << "\n";
             out.flush();
 
             cout << "Run " << job.run << "/" << nb_runs
                  << " (alpha=" << job.alpha << ", N=" << N << ", P=" << P
                  << ", k=" << k_eff << ", beta=" << beta << ", rho=" << rho << ")"
-                 << " median: classic[nb=" << s_cn.median << "s, ov=" << s_co.median << "s]"
+                 << " median: indep[nb=" << s_cn.median << "s, ov=" << s_co.median << "s]"
+                 << " shared[nb=" << s_sn.median << "s, ov=" << s_so.median << "s]"
                  << " bitwise[nb=" << s_bn.median << "s, ov=" << s_bo.median << "s]\n";
         }
 
