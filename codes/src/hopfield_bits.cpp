@@ -685,8 +685,12 @@ void HopfieldBits::runSweeps_overlaps(gsl_rng* ran, bool save, double freq, int 
     UnsignedInt sum_c_shifted_overlap        ((unsigned long long) 2 * N * P);
     UnsignedInt sum_c_k_mu_times_2N          ((unsigned long long) 2 * N * P);
 
-    UnsignedInt LHS     ((unsigned long long) P * (5 * N - 1));
-    UnsignedInt RHS     ((unsigned long long) P * (5 * N - 1));
+    const unsigned long long maxLR =
+    (unsigned long long) P * (4 * N + 4 * max_size_non_neighbors + N);
+
+    UnsignedInt LHS ((unsigned long long) maxLR);
+    UnsignedInt RHS ((unsigned long long) maxLR);
+    
     UnsignedInt tmp     ((unsigned long long) P * (N - 1));
     UnsignedInt fourSum ((unsigned long long) 4 * P);
     UnsignedInt TwoMask ((unsigned long long) 2);
