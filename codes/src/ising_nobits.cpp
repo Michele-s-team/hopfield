@@ -76,7 +76,7 @@ void IsingNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, int b
                 const int dE = delta_E[r];
 
                 if (dE <= 0 || rng >= dE) {
-                    spins_set[spin * n_bits + r]; *= -1;
+                    spins_set[spin * n_bits + r] *= -1;
                 }
             }
         }
@@ -114,11 +114,11 @@ void IsingNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double freq, 
                 const int dE = delta_E[r];
 
                 if (dE <= 0) {
-                    spins_set[spin * n_bits + r]; *= -1;
+                    spins_set[spin * n_bits + r] *= -1;
                 } else {
                     const int rng = randomNumber(ran, degrees[spin]);
                     if (rng >= dE)
-                        spins_set[spin * n_bits + r]; *= -1;
+                        spins_set[spin * n_bits + r] *= -1;
                 }
             }
         }
