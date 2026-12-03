@@ -1,35 +1,44 @@
 #!/usr/bin/env python3
 """
-Extract the unit costs (in units of c_n) from the loop-only slopes t1
-stored in loopfit_<kind>.csv (output of make_plots_loop.py).
+Extract the unit costs from the loop-only slopes t1 stored in
+loopfit_<kind>.csv (output of make_plots_loop.py).
 
-If the CSV contains several N, each N is fitted separately (the scale
-s = R * N * c_n and the overhead o depend on N, so a joint fit would be wrong).
-Use --N to restrict to a single N.
-
-Model, per Metropolis step (y = t1 / N), divided by the scale s = R * N * c_n:
+Modes
+-----
+indep / shared (no bitwise), costs in units of c_n, per Metropolis step
+(y = t1 / N), divided by the scale s:
 
   neighbors : y_nb / s = (1 - Pesc) * rho + c_fn * Pflip + o
   overlaps  : y_ov / s = (1 - Pesc) * (alpha*c_a + (1-rho)*c_nn)
                          + alpha * Pflip * c_f + c_fn * Pflip + o
 
-  (shared mode: Pesc from the escape threshold; indep mode: Pesc = 0.
-   An escaped step flips all replicas, so its overlaps cost is taken
-   equal to a flip, c_es = c_f.)
+bits (bitwise), costs in units of c_1 (c_1 = 1, c_j = c_1*log2(P),
+c_mu = c_2*log2(N), escape cost c_es = c_u), same model as the plot script:
 
-Two fits are done for each N:
-  1) linear weighted least squares on the times (with outlier removal),
-     which gives a starting point;
-  2) direct robust fit of log(t_ov / t_nb) near the boundary, with
-     5 positive parameters (c_a, c_nn, c_f, o_nb, o_ov). This is the fit
+  neighbors : y_nb / s = (1 - Pesc) * rho * log2(P) + o
+  overlaps  : y_ov / s = (1 - Pesc) * ((1-rho)*log2(P) + alpha*(c_2*log2(N) + c_u))
+                         + Pesc * alpha * c_u + o
+            = (1 - Pesc) * ((1-rho)*log2(P) + alpha*c_2*log2(N)) + alpha*c_u + o
+
+  Fitted parameters: c_2 and c_u (in units of c_1), plus the overheads.
+  WARNING: at a single N, log2(N) is constant, so c_2 and c_u are only
+  separated through Pesc (beta dependence). Use --joint with several N
+  to separate them properly.
+
+Two fits are done:
+  1) linear weighted least squares on the times (with outlier removal);
+  2) direct robust fit of log(t_ov / t_nb) near the boundary. This is the fit
      that matters for the choice between the two methods.
 
-A summary table of the direct fits (one row per N) is printed at the end.
+Without --joint, each N is fitted separately (o in units of N*c, scale
+s = R*N*c). With --joint, all N are fitted together: y = t1/N^2 and the
+per-step overhead o enters as o/N.
 
 Usage:
   python fit_costs.py results/loopfit_nobits_indep.csv  --mode indep
-  python fit_costs.py results/loopfit_nobits_shared.csv --mode shared --escape auto
-  python fit_costs.py results/loopfit_nobits_indep.csv  --mode indep --N 1024 --rcut 2
+  python fit_costs.py results/loopfit_nobits_shared.csv --mode shared
+  python fit_costs.py results/loopfit_bits.csv --mode bits --escape loose
+  python fit_costs.py results/loopfit_bits.csv --mode bits --joint
 """
 
 import argparse
@@ -68,71 +77,89 @@ def wls(X, y, ref=None):
     return coef, res
 
 
-def fit_one(df, a):
-    """Run the linear and the direct fit on a frame containing a single N.
+def fit_one(df, a, label):
+    """Run the linear and the direct fit on a frame (one N, or all N if --joint).
 
-    Returns a dict with the results of the direct fit (NaN if it was skipped).
+    Returns a dict with the results of the direct fit (NaN if skipped).
     """
+    bits = a.mode == "bits"
+    names = ["c_2", "c_u"] if bits else ["c_a", "c_nn", "c_f"]
+
     N = df["N"].to_numpy(float)
     rho, alpha, beta = (df[k].to_numpy(float) for k in ("rho", "alpha", "beta"))
-    y_nb = df["t1_nb"].to_numpy(float) / N
-    y_ov = df["t1_ov"].to_numpy(float) / N
+    if a.joint:
+        y_nb = df["t1_nb"].to_numpy(float) / N**2
+        y_ov = df["t1_ov"].to_numpy(float) / N**2
+        ocol = 1.0 / N            # per-step overhead, in units of c
+    else:
+        y_nb = df["t1_nb"].to_numpy(float) / N
+        y_ov = df["t1_ov"].to_numpy(float) / N
+        ocol = np.ones_like(rho)  # overhead in units of N*c
 
     Pf = pflip(alpha, rho, beta)
-    Pe = pesc(alpha, rho, beta, N, a.escape) if a.mode == "shared" else np.zeros_like(rho)
+    Pe = pesc(alpha, rho, beta, N, a.escape) if a.mode in ("shared", "bits") \
+        else np.zeros_like(rho)
     w = 1.0 - Pe
+    LP = np.log2(alpha * N)       # log2(P), used by bits only
+    LN = np.log2(N)
 
     # Model matrices, built once on all cells
-    X_nb = np.column_stack([w * rho, Pf, np.ones_like(rho)])
-    X_ov = np.column_stack([w * alpha, w * (1.0 - rho), alpha * Pf])
+    if bits:
+        X_nb = np.column_stack([w * rho * LP, ocol])
+        X_ov = np.column_stack([alpha * w * LN, alpha])
+    else:
+        X_nb = np.column_stack([w * rho, Pf, ocol])
+        X_ov = np.column_stack([w * alpha, w * (1.0 - rho), alpha * Pf])
 
-    summary = dict(N=float(N[0]), n_cells=len(df), c_a=np.nan, c_nn=np.nan, c_f=np.nan,
+    summary = dict(N=float(N[0]) if not a.joint else np.nan, n_cells=len(df),
+                   **{n: np.nan for n in names},
                    o_nb=np.nan, o_ov=np.nan, med_err=np.nan, wrong=np.nan, n_used=0)
 
     def fit(m):
         """Linear fit on the cells selected by mask m; residuals on all cells."""
-        # 1) neighbors: unknowns (s, s*c_fn, s*o)
-        (s, s_fn, s_o), _ = wls(X_nb[m], y_nb[m])
-        c_fn, o = s_fn / s, s_o / s
-        res_nb = (X_nb @ np.array([s, s_fn, s_o]) - y_nb) / y_nb
+        # 1) neighbors: unknowns (s, [s*c_fn], s*o)
+        coef_nb, _ = wls(X_nb[m], y_nb[m])
+        s = coef_nb[0]
+        o = coef_nb[-1] / s
+        c_fn = 0.0 if bits else coef_nb[1] / s
+        res_nb = (X_nb @ coef_nb - y_nb) / y_nb
 
-        # 2) overlaps: o and c_fn*Pf are shared with neighbors, so subtract them;
-        #    weights come from the full quantity y_ov / s
+        # 2) overlaps: subtract the known part, weights from the full quantity
         y_ov_n = y_ov / s
-        target = y_ov_n - o - c_fn * Pf
-        (c_a, c_nn, c_f), _ = wls(X_ov[m], target[m], ref=y_ov_n[m])
-        res_ov = (X_ov @ np.array([c_a, c_nn, c_f]) - target) / y_ov_n
-        return s, c_fn, o, c_a, c_nn, c_f, res_nb, res_ov
+        if bits:
+            off = o * ocol + w * (1.0 - rho) * LP
+        else:
+            off = o * ocol + c_fn * Pf
+        coef_ov, _ = wls(X_ov[m], (y_ov_n - off)[m], ref=y_ov_n[m])
+        res_ov = (X_ov @ coef_ov + off - y_ov_n) / y_ov_n
+        pred = (X_ov @ coef_ov + off) / ((X_nb @ coef_nb) / s)
+        return s, c_fn, o, coef_ov, res_nb, res_ov, pred
 
     # ------------------------------------------------------------------ linear fit
     allm = np.ones(len(df), dtype=bool)
-    *p1, res_nb, res_ov = fit(allm)
-
-    keep = (abs(res_nb) < a.cut) & (abs(res_ov) < a.cut)
+    p1 = fit(allm)
+    keep = (abs(p1[4]) < a.cut) & (abs(p1[5]) < a.cut)
     print(f"outliers dropped: {(~keep).sum()} / {len(df)}")
-    s, c_fn, o, c_a, c_nn, c_f, res_nb, res_ov = fit(keep)
+    s, c_fn, o, coef_ov, res_nb, res_ov, pred = fit(keep)
 
     print(f"cells fitted: {keep.sum()}")
-    print("first pass  (s, c_fn, o, c_a, c_nn, c_f): "
-          + " ".join(f"{v:.3g}" for v in p1))
-    print(f"scale s = R*N*c_n = {s:.4g} s/step")
-    print("\nLinear fit, costs in units of c_n:")
-    print(f"  c_a  = {c_a:.3f}")
-    print(f"  c_nn = {c_nn:.3f}")
-    print(f"  c_f  = {c_f:.3f}")
-    print(f"  c_fn (flip cost in neighbors) = {c_fn:.3f}")
+    print(f"first pass  (s, c_fn, o, {', '.join(names)}): "
+          + " ".join(f"{v:.3g}" for v in (p1[0], p1[1], p1[2], *p1[3])))
+    print(f"scale s = {s:.4g} s/step")
+    print("\nLinear fit, costs in units of " + ("c_1" if bits else "c_n") + ":")
+    for n, v in zip(names, coef_ov):
+        print(f"  {n:<4} = {v:.3f}")
+    if not bits:
+        print(f"  c_fn (flip cost in neighbors) = {c_fn:.3f}")
     print(f"  overhead o (shared)           = {o:.3f}")
 
     print("\nRelative residuals on fitted cells (median |res|, max |res|):")
     print(f"  neighbors: {np.median(abs(res_nb[keep])):.3f}, {abs(res_nb[keep]).max():.3f}")
     print(f"  overlaps : {np.median(abs(res_ov[keep])):.3f}, {abs(res_ov[keep]).max():.3f}")
-    for name, v in (("c_a", c_a), ("c_nn", c_nn), ("c_f", c_f), ("c_fn", c_fn), ("o", o)):
+    for n, v in list(zip(names, coef_ov)) + [("c_fn", c_fn), ("o", o)]:
         if v < 0:
-            print(f"  [warn] {name} < 0: model misspecified or too few cells")
+            print(f"  [warn] {n} < 0: model misspecified or too few cells")
 
-    # Predicted ratio t_ov / t_nb per cell (all cells, outliers included)
-    pred = (X_ov @ np.array([c_a, c_nn, c_f]) + o + c_fn * Pf) \
-        / (X_nb @ np.array([1.0, c_fn, o]))
     meas = y_ov / y_nb
     print(f"\nratio t_ov/t_nb: median |pred/meas - 1| = {np.median(abs(pred / meas - 1)):.3f}")
     wrong = np.sign(np.log(pred)) != np.sign(np.log(meas))
@@ -145,56 +172,78 @@ def fit_one(df, a):
         return summary
 
     def ratio_model(th):
-        ca, cnn, cf, o_nb, o_ov = th
-        num = w * (alpha * ca + (1.0 - rho) * cnn) + alpha * Pf * cf + o_ov
-        den = w * rho + o_nb
+        if bits:
+            c2, cu, o_nb, o_ov = th
+            num = w * (1.0 - rho) * LP + alpha * w * LN * c2 + alpha * cu + o_ov * ocol
+            den = w * rho * LP + o_nb * ocol
+        else:
+            ca, cnn, cf, o_nb, o_ov = th
+            num = w * (alpha * ca + (1.0 - rho) * cnn) + alpha * Pf * cf + o_ov * ocol
+            den = w * rho + o_nb * ocol
         return num / den
 
     def resid(th):
         return (np.log(ratio_model(th)) - np.log(meas))[sel]
 
     # start from the linear fit, clipped inside the bounds
-    th0 = np.clip([c_a, c_nn, c_f, o, o], 0.01, 4.9)
+    ub = 30.0 if bits else 5.0
+    th0 = np.clip([*coef_ov, o, o], 0.01, ub - 0.1)
+    npar = len(th0)
     sol = least_squares(resid, th0, loss="soft_l1", f_scale=0.2,
-                        bounds=([0.0] * 5, [5.0] * 5))
-    c_a2, c_nn2, c_f2, o_nb2, o_ov2 = sol.x
+                        bounds=([0.0] * npar, [ub] * npar))
+    pars = sol.x[:-2]
+    o_nb2, o_ov2 = sol.x[-2:]
     pred2 = ratio_model(sol.x)
     wrong2 = np.sign(np.log(pred2)) != np.sign(np.log(meas))
     med_err = float(np.median(abs(np.log(pred2 / meas))))
 
     print("\nDirect fit of log(ratio):")
-    print(f"  c_a={c_a2:.3f}  c_nn={c_nn2:.3f}  c_f={c_f2:.3f}  "
-          f"o_nb={o_nb2:.3f}  o_ov={o_ov2:.3f}")
+    print("  " + "  ".join(f"{n}={v:.3f}" for n, v in zip(names, pars))
+          + f"  o_nb={o_nb2:.3f}  o_ov={o_ov2:.3f}")
     print(f"  cells used: {sel.sum()} / {len(df)}   (rcut = {a.rcut:g})")
     print(f"  median |log(pred/meas)| = {med_err:.3f}")
     print(f"  cells on the wrong side of ratio = 1: {wrong2.sum()} / {len(df)}")
-    print(f"  o_ov - o_nb = {o_ov2 - o_nb2:.3f}  (shift of the boundary, in units of N*c_n)")
+    print(f"  o_ov - o_nb = {o_ov2 - o_nb2:.3f}  (shift of the boundary)")
+    if bits and a.escape != "loose":
+        print("  [note] the plot script uses the loose Pesc; use --escape loose to match it")
 
-    # Wrong-side cells that are far from ratio = 1 are real model errors;
+    # Wrong-side cells far from ratio = 1 are real model errors,
     # those close to 1 are within the noise.
     print("  wrong-side cells by distance to ratio = 1:")
     for thr in (0.05, 0.1, 0.2, 0.3):
         far = abs(np.log(meas)) > thr
         print(f"    |log ratio| > {thr}: {(wrong2 & far).sum()} / {far.sum()}")
 
-    summary.update(c_a=c_a2, c_nn=c_nn2, c_f=c_f2, o_nb=o_nb2, o_ov=o_ov2,
-                   med_err=med_err, wrong=int(wrong2.sum()), n_used=int(sel.sum()))
+    # Parameter correlation warning (c_2 / c_u are often collinear in bits)
+    if bits:
+        J = sol.jac[:, :2]
+        if np.all(np.linalg.norm(J, axis=0) > 0):
+            cos = abs(J[:, 0] @ J[:, 1]) / (np.linalg.norm(J[:, 0]) * np.linalg.norm(J[:, 1]))
+            print(f"  |cos| between c_2 and c_u sensitivities = {cos:.3f}"
+                  + ("   [collinear: c_2 and c_u not separable]" if cos > 0.98 else ""))
+
+    summary.update({n: v for n, v in zip(names, pars)})
+    summary.update(o_nb=o_nb2, o_ov=o_ov2, med_err=med_err,
+                   wrong=int(wrong2.sum()), n_used=int(sel.sum()))
     return summary
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
-    ap.add_argument("--mode", choices=["indep", "shared"], required=True)
+    ap.add_argument("--mode", choices=["indep", "shared", "bits"], required=True)
     ap.add_argument("--escape", choices=["loose", "tight", "auto"], default="auto")
     ap.add_argument("--N", type=float, default=None,
-                    help="restrict to this N (default: fit every N found, separately)")
+                    help="restrict to this N (default: every N found)")
+    ap.add_argument("--joint", action="store_true",
+                    help="fit all N together (y = t1/N^2, overhead o/N); "
+                         "needed to separate c_2 from c_u in bits mode")
     ap.add_argument("--cut", type=float, default=1.0,
                     help="relative residual above which a cell is an outlier (linear fit)")
     ap.add_argument("--rcut", type=float, default=3.0,
                     help="direct fit keeps cells with 1/rcut < ratio < rcut (default 3)")
     ap.add_argument("--min-cells", type=int, default=12,
-                    help="skip an N with fewer valid cells than this (default 12)")
+                    help="skip a group with fewer valid cells than this (default 12)")
     a = ap.parse_args()
 
     df = pd.read_csv(a.csv)
@@ -205,22 +254,24 @@ def main():
         raise SystemExit("no valid cell (t1 > 0)")
 
     Ns = sorted(df["N"].astype(float).unique())
-    print(f"mode: {a.mode}   escape: {a.escape}   N found: "
+    print(f"mode: {a.mode}   escape: {a.escape}   joint: {a.joint}   N found: "
           + ", ".join(f"{n:g}" for n in Ns))
 
+    groups = [("all N", df)] if a.joint else \
+        [(f"N = {n:g}", df[np.isclose(df["N"].astype(float), n)]) for n in Ns]
+
     rows = []
-    for n in Ns:
-        sub = df[np.isclose(df["N"].astype(float), n)]
+    for label, sub in groups:
         print("\n" + "=" * 70)
-        print(f"N = {n:g}   ({len(sub)} valid cells)")
+        print(f"{label}   ({len(sub)} valid cells)")
         print("=" * 70)
         if len(sub) < a.min_cells:
             print(f"[skip] fewer than {a.min_cells} valid cells")
             continue
         try:
-            rows.append(fit_one(sub, a))
-        except Exception as e:  # one N never kills the others
-            print(f"[error] N = {n:g}: {e}")
+            rows.append(fit_one(sub, a, label))
+        except Exception as e:  # one group never kills the others
+            print(f"[error] {label}: {e}")
 
     if rows:
         tab = pd.DataFrame(rows)

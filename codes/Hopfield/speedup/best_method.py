@@ -343,11 +343,14 @@ def heatmap_ratio(kind, df, zcol, beta, name, label, title, outdir, curve=True, 
 
             #side2 = np.where(rho * (c1+c2) >= c2 + alpha * (c3 + c4) , 1.0, 0.0)
 
-            c_j  = np.log2(P)           # c1 = c2
-            c_mu = np.log2(N)           # boucle de calcul sur mu
-            c_u  = 3                    # boucle de mise à jour (constante)
-            c_es = c_u                  # boucle sur mu de la branche escape (à vérifier)
+            c_1=1
+            c_2=c_1
+            c_u=c_1* 3 # boucle de mise à jour (constante)
+            c_es = c_u
 
+            c_j  = c_1*np.log2(P)           # c1 = c2
+            c_mu = c_2*np.log2(N)           # boucle de calcul sur mu
+            c_u  = 3                    
             T_neigh = (1 - Pesc) * rho * c_j
             T_over  = (1 - Pesc) * ((1 - rho) * c_j + alpha * (c_mu + c_u)) + Pesc * alpha * c_es
 
