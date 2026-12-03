@@ -99,7 +99,7 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {15, 64};                                        // 3
+    vector<int>    sizes        = {16, 24, 64};                                        // 3
     vector<double> alpha_vals   = {0.02, 0.05, 0.1, 0.2, 0.3};                         // 5
     vector<double> temperatures = {0.2, 0.5, 1.0, 2.0, 5.0};                           // 5
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0};  // 10
@@ -302,9 +302,13 @@ int main() {
         };
 
         // AFTER evolution: only bitwise and shared RNG
-        const vector<Named> ends = {
+        const vector<Named> ends_1 = {
             {"classic-shared(nb)", &end_sn},     {"classic-shared(ov)", &end_so},
             {"bits(nb)",           &end_bn_cfg}, {"bits(ov)",           &end_bo_cfg}
+        };
+
+        const vector<Named> ends_2 = {
+            {"classic-indep(nb)", &end_cn},     {"classic-shared(ov)", &end_co},
         };
 
         bool all_ok_before = true;
@@ -318,10 +322,14 @@ int main() {
                     all_ok_before &= check_pair("before", starts[a].name + " vs " + starts[b].name, i,
                                                 (*starts[a].v)[i], (*starts[b].v)[i]);
             }
-            for (size_t a = 0; a < ends.size(); ++a)
-                for (size_t b = a + 1; b < ends.size(); ++b)
-                    all_ok_after &= check_pair("after", ends[a].name + " vs " + ends[b].name, i,
-                                               (*ends[a].v)[i], (*ends[b].v)[i]);
+            for (size_t a = 0; a < ends_1.size(); ++a)
+                for (size_t b = a + 1; b < ends_1.size(); ++b)
+                    all_ok_after &= check_pair("after shared RNG", ends_1[a].name + " vs " + ends_1[b].name, i,
+                                               (*ends_1[a].v)[i], (*ends_1[b].v)[i]);
+            for (size_t a = 0; a < ends_2.size(); ++a)
+                for (size_t b = a + 1; b < ends_2.size(); ++b)
+                    all_ok_after &= check_pair("after indep RNG", ends_2[a].name + " vs " + ends_2[b].name, i,
+                                               (*ends_2[a].v)[i], (*ends_2[b].v)[i]);
         }
 
         #pragma omp critical(print_check)
