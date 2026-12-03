@@ -277,40 +277,46 @@ int main() {
         // `a` is passed as "nobits" and `b` as "bits".
         // The whole block is in a critical section so that outputs of
         // different threads do not interleave.
+       // Compares two configurations; prints only on failure. Returns true if identical.
         auto check_pair = [&](const char* stage, const char* label, int rep,
-                              const CfgT& a, const CfgT& b) {
-            #pragma omp critical(print_check)
-            {
-                cout << "[check] run " << job.run << " rep " << rep
-                     << " | " << stage << " | " << label << "\n";
-                IO.check_equality_configs(a, b, N);
+                            const CfgT& a, const CfgT& b) -> bool {
+
+            const bool ok = IO.check_equality_configs(a, b, N);
+
+            if (!ok) {
+                #pragma omp critical(print_check)
+                {
+                    cout << "[FAILED] run " << job.run
+                        << " rep " << rep
+                        << " | " << stage
+                        << " | " << label << "\n";
+                }
             }
+
+            return ok;
         };
 
-        // Packed (bits) vs unpacked (nobits) with the project's IO helper.
-        /*auto check_cross_packed = [&](const CfgBitsT& bits_cfg, const CfgT& nobits_cfg) {
-            // Adapt the argument list here if the exact signature differs.
-            #pragma omp critical(print_check)
-            IO.check_PackSpinConfigurations(bits_cfg, nobits_cfg, N);
-        };
-        */
+        bool all_ok_before = true;
+        bool all_ok_after  = true;
 
         for (int i = 0; i < n_rep; ++i) {
             // BEFORE evolution
-            check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, start_cn[i],     start_co[i]);
-            check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, start_bn_cfg[i], start_bo_cfg[i]);
-            check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, start_cn[i],     start_bn_cfg[i]);
-            check_pair("before", "nobits(overlaps)  vs bits(overlaps)",   i, start_co[i],     start_bo_cfg[i]);
-           // check_cross_packed(start_bn_bits[i], start_cn[i]);
-          //  check_cross_packed(start_bo_bits[i], start_co[i]);
+            all_ok_before &= check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, start_cn[i],     start_co[i]);
+            all_ok_before &= check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, start_bn_cfg[i], start_bo_cfg[i]);
+            all_ok_before &= check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, start_cn[i],     start_bn_cfg[i]);
+            all_ok_before &= check_pair("before", "nobits(overlaps)  vs bits(overlaps)",   i, start_co[i],     start_bo_cfg[i]);
 
             // AFTER evolution
-            check_pair("after", "nobits(neighbors) vs nobits(overlaps)", i, end_cn[i],     end_co[i]);
-            check_pair("after", "bits(neighbors)   vs bits(overlaps)",   i, end_bn_cfg[i], end_bo_cfg[i]);
-            check_pair("after", "nobits(neighbors) vs bits(neighbors)",  i, end_cn[i],     end_bn_cfg[i]);
-            check_pair("after", "nobits(overlaps)  vs bits(overlaps)",   i, end_co[i],     end_bo_cfg[i]);
-         //   check_cross_packed(end_bn_bits[i], end_cn[i]);
-         //   check_cross_packed(end_bo_bits[i], end_co[i]);
+            all_ok_after &= check_pair("after", "nobits(neighbors) vs nobits(overlaps)", i, end_cn[i],     end_co[i]);
+            all_ok_after &= check_pair("after", "bits(neighbors)   vs bits(overlaps)",   i, end_bn_cfg[i], end_bo_cfg[i]);
+            all_ok_after &= check_pair("after", "nobits(neighbors) vs bits(neighbors)",  i, end_cn[i],     end_bn_cfg[i]);
+            all_ok_after &= check_pair("after", "nobits(overlaps)  vs bits(overlaps)",   i, end_co[i],     end_bo_cfg[i]);
+        }
+
+        #pragma omp critical(print_check)
+        {
+            if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution) ===\n";
+            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution) ===\n";
         }
 
         // Speedups from medians (robust to outliers)
