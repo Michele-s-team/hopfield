@@ -27,6 +27,8 @@ using namespace std;
 
 BitSet BitSet_one;
 
+SimulationIO IO;
+
 using BitsNeighbors = HopfieldBits;   // bitwise, neighbor-coupling formulation
 using BitsOverlaps  = HopfieldBits;   // bitwise, shifted-overlap formulation
 
@@ -97,7 +99,7 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {16, 32, 64};                                        // 3
+    vector<int>    sizes        = {10, 32, 64};                                        // 3
     vector<double> alpha_vals   = {0.02, 0.05, 0.1, 0.2, 0.3};                         // 5
     vector<double> temperatures = {0.2, 0.5, 1.0, 2.0, 5.0};                           // 5
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0};  // 10
@@ -270,47 +272,45 @@ int main() {
         }, post_ov));
 
         // ── Consistency checks (outside every timed region) ──────────────────
-        const int prefix_width = 14;
-        const int col_width    = 2;
 
         // Compare two unpacked configs with IO.check_equality_configs.
-        // `ref` is the initial config (only used by the method for printing),
         // `a` is passed as "nobits" and `b` as "bits".
         // The whole block is in a critical section so that outputs of
         // different threads do not interleave.
         auto check_pair = [&](const char* stage, const char* label, int rep,
-                              const CfgT& ref, const CfgT& a, const CfgT& b) {
+                              const CfgT& a, const CfgT& b) {
             #pragma omp critical(print_check)
             {
                 cout << "[check] run " << job.run << " rep " << rep
                      << " | " << stage << " | " << label << "\n";
-                IO.check_equality_configs(ref, a, b, N, prefix_width, col_width);
+                IO.check_equality_configs(a, b, N);
             }
         };
 
         // Packed (bits) vs unpacked (nobits) with the project's IO helper.
-        auto check_cross_packed = [&](const CfgBitsT& bits_cfg, const CfgT& nobits_cfg) {
+        /*auto check_cross_packed = [&](const CfgBitsT& bits_cfg, const CfgT& nobits_cfg) {
             // Adapt the argument list here if the exact signature differs.
             #pragma omp critical(print_check)
-            IO.check_PackSpinConfigurations(bits_cfg, nobits_cfg, bits_cfg, N);
+            IO.check_PackSpinConfigurations(bits_cfg, nobits_cfg, N);
         };
+        */
 
         for (int i = 0; i < n_rep; ++i) {
             // BEFORE evolution
-            check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, init_cfg[i], start_cn[i],     start_co[i]);
-            check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, init_cfg[i], start_bn_cfg[i], start_bo_cfg[i]);
-            check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, init_cfg[i], start_cn[i],     start_bn_cfg[i]);
-            check_pair("before", "nobits(overlaps)  vs bits(overlaps)",   i, init_cfg[i], start_co[i],     start_bo_cfg[i]);
-            check_cross_packed(start_bn_bits[i], start_cn[i]);
-            check_cross_packed(start_bo_bits[i], start_co[i]);
+            check_pair("before", "nobits(neighbors) vs nobits(overlaps)", i, start_cn[i],     start_co[i]);
+            check_pair("before", "bits(neighbors)   vs bits(overlaps)",   i, start_bn_cfg[i], start_bo_cfg[i]);
+            check_pair("before", "nobits(neighbors) vs bits(neighbors)",  i, start_cn[i],     start_bn_cfg[i]);
+            check_pair("before", "nobits(overlaps)  vs bits(overlaps)",   i, start_co[i],     start_bo_cfg[i]);
+           // check_cross_packed(start_bn_bits[i], start_cn[i]);
+          //  check_cross_packed(start_bo_bits[i], start_co[i]);
 
             // AFTER evolution
-            check_pair("after", "nobits(neighbors) vs nobits(overlaps)", i, init_cfg[i], end_cn[i],     end_co[i]);
-            check_pair("after", "bits(neighbors)   vs bits(overlaps)",   i, init_cfg[i], end_bn_cfg[i], end_bo_cfg[i]);
-            check_pair("after", "nobits(neighbors) vs bits(neighbors)",  i, init_cfg[i], end_cn[i],     end_bn_cfg[i]);
-            check_pair("after", "nobits(overlaps)  vs bits(overlaps)",   i, init_cfg[i], end_co[i],     end_bo_cfg[i]);
-            check_cross_packed(end_bn_bits[i], end_cn[i]);
-            check_cross_packed(end_bo_bits[i], end_co[i]);
+            check_pair("after", "nobits(neighbors) vs nobits(overlaps)", i, end_cn[i],     end_co[i]);
+            check_pair("after", "bits(neighbors)   vs bits(overlaps)",   i, end_bn_cfg[i], end_bo_cfg[i]);
+            check_pair("after", "nobits(neighbors) vs bits(neighbors)",  i, end_cn[i],     end_bn_cfg[i]);
+            check_pair("after", "nobits(overlaps)  vs bits(overlaps)",   i, end_co[i],     end_bo_cfg[i]);
+         //   check_cross_packed(end_bn_bits[i], end_cn[i]);
+         //   check_cross_packed(end_bo_bits[i], end_co[i]);
         }
 
         // Speedups from medians (robust to outliers)

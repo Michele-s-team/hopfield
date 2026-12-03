@@ -229,7 +229,7 @@ void SimulationIO::check_equality_configs(const vector<int>& neurons_before,
 
 bool SimulationIO::check_equality_configs(const vector<int>& neurons_nobits,
                                           const vector<int>& neurons_bits,
-                                          int N_neurons) {
+                                          int N_neurons, int prefix_width, int col_width) {
     for (int r = 0; r < n_bits; r++) {
         for (int i = 0; i < N_neurons; i++) {
             if (neurons_nobits[r * N_neurons + i] !=

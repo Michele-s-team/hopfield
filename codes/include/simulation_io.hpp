@@ -45,7 +45,7 @@ string m_base_folder;
 
     bool check_equality_configs(const vector<int>& neurons_nobits,
                    const vector<int>& neurons_bits,
-                   int N_neurons);
+                   int N_neurons, int prefix_width=12, int col_width=3);
 
 private:
     static inline int num_blocks(int N);
