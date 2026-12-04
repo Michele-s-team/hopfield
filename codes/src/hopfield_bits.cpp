@@ -685,17 +685,13 @@ void HopfieldBits::runSweeps_overlaps(gsl_rng* ran, bool save, double freq, int 
     UnsignedInt sum_c_shifted_overlap        ((unsigned long long) 2 * N * P);
     UnsignedInt sum_c_k_mu_times_2N          ((unsigned long long) 2 * N * P);
 
-    const unsigned long long maxLR =
-    (unsigned long long) P * (4 * N + 4 * max_size_non_neighbors + N);
-
-    UnsignedInt LHS ((unsigned long long) maxLR);
-    UnsignedInt RHS ((unsigned long long) maxLR);
+    UnsignedInt LHS ((unsigned long long) (P * (4*(2*N -1) - 3 * min_deg)));
+    UnsignedInt RHS ((unsigned long long) (P * (4*(2*N -1) - 3 * min_deg)));
     
     UnsignedInt tmp     ((unsigned long long) P * (N - 1));
     UnsignedInt fourSum ((unsigned long long) 4 * P);
     UnsignedInt TwoMask ((unsigned long long) 2);
 
-    UnsignedInt CST ((unsigned long long) (N - 1) * P);
     UnsignedInt Two ((unsigned long long) 2);
     Two.SetAll(2);
 
@@ -733,7 +729,6 @@ void HopfieldBits::runSweeps_overlaps(gsl_rng* ran, bool save, double freq, int 
             int spin               = gsl_rng_uniform_int(ran, N);
             int deg_spin            = degrees[spin];
             int non_neighbors_size = N - 1 - deg_spin;
-            CST.SetAll(deg_spin * P);
             int random = randomNumber(ran, max_escape_threshold[spin], N);
 
             Bits& S_i = Bits_Spins_Set[spin];
