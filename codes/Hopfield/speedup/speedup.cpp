@@ -66,7 +66,7 @@ double timed_run(gsl_rng* ran, unsigned long seed, F&& fn) {
 //   - fn         is the timed work (setup + sweeps),
 //   - post(i)    records the "after evolution" snapshot (NOT timed).
 // Each repetition has its own init and seed, but the same i is used for
-// all 4 methods of a job, so the comparison stays paired.
+// all 6 methods of a job, so the comparison stays paired.
 template <class Reset, class SeedOf, class F, class Post>
 vector<double> repeat_timed(int n, gsl_rng* ran, SeedOf&& seed_of,
                             Reset&& reset, F&& fn, Post&& post) {
@@ -99,30 +99,30 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {16, 24, 32};                                        
-    vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};                        
-    vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8; 0.9, 1};                          
-    vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};  
+    vector<int>    sizes        = {16, 24, 32};
+    vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
+    vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
+    vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
 
-        // Number of sweeps to benchmark
+    // Number of sweeps to benchmark
     const vector<int> N_sweeps_vals = {
-        1 << 9 
+        1 << 9,
         1 << 10,
         1 << 11,
     };
 
     const int    n_rep = 5;
 
-    const string out_path = "../../results/Hopfield/speedup_preliminary.csv";
+    const string out_path = "../../results/Hopfield/timings_preliminary.csv";
 
-    struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps};
+    struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
     int run = 0;
     for (int L : sizes)
         for (double alpha : alpha_vals)
             for (double T : temperatures)
                 for (double rho : rho_vals)
-                    for (double N_sweeps : N_sweeps_vals)
+                    for (int N_sweeps : N_sweeps_vals)
                         jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
 
     const int nb_runs = jobs.size();
@@ -135,9 +135,7 @@ int main() {
                           "bitwise_neighbors", "bitwise_overlaps"})
         for (const char* s : {"mean", "min", "max", "median"})
             out << ",t_" << m << "_" << s;
-    out << ",speedup_indep_neighbors,speedup_indep_overlaps"
-        << ",speedup_shared_neighbors,speedup_shared_overlaps"
-        << ",t_bitwise_overlaps_over_neighbors\n";
+    out << "\n";
     out << setprecision(10);
     out.flush();
 
@@ -151,7 +149,7 @@ int main() {
         const double beta = 1.0 / job.temperature;
         const int    P    = static_cast<int>(round(N * job.alpha));
         const double rho  = job.rho;
-        int N_sweeps = job.N_sweeps;
+        const int N_sweeps = job.N_sweeps;
 
         const bool save    = false;   // no disk I/O, it would bias the timings
         const int  freq    = 1;
@@ -315,7 +313,7 @@ int main() {
         };
 
         const vector<Named> ends_2 = {
-            {"classic-indep(nb)", &end_cn},     {"classic-shared(ov)", &end_co},
+            {"classic-indep(nb)", &end_cn},     {"classic-indep(ov)", &end_co},
         };
 
         bool all_ok_before = true;
@@ -345,13 +343,6 @@ int main() {
             if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution, shared vs bits) | run " << job.run << " ===\n";
         }
 
-        // Speedups from medians (robust to outliers)
-        const double speedup_indep_nb  = s_cn.median / s_bn.median;
-        const double speedup_indep_ov  = s_co.median / s_bo.median;
-        const double speedup_shared_nb = s_sn.median / s_bn.median;
-        const double speedup_shared_ov = s_so.median / s_bo.median;
-        const double ratio_bitwise     = s_bo.median / s_bn.median;
-
         #pragma omp critical(write_csv)
         {
             out << N << "," << rho << "," << job.alpha << "," << P << "," << beta << ","
@@ -361,10 +352,7 @@ int main() {
             write_stats(out, s_sn); out << ",";
             write_stats(out, s_so); out << ",";
             write_stats(out, s_bn); out << ",";
-            write_stats(out, s_bo); out << ",";
-            out << speedup_indep_nb << "," << speedup_indep_ov << ","
-                << speedup_shared_nb << "," << speedup_shared_ov << ","
-                << ratio_bitwise << "\n";
+            write_stats(out, s_bo); out << "\n";
             out.flush();
 
             cout << "Run " << job.run << "/" << nb_runs
