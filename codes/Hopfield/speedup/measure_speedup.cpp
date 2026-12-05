@@ -99,24 +99,31 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {16, 24, 64};                                        // 3
-    vector<double> alpha_vals   = {0.02, 0.05, 0.1, 0.2, 0.3};                         // 5
-    vector<double> temperatures = {0.2, 0.5, 1.0, 2.0, 5.0};                           // 5
-    vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0};  // 10
+    vector<int>    sizes        = {16, 24, 32};                                        // 3
+    vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};                         // 5
+    vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8; 0.9, 1};                           // 5
+    vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};  // 10
 
-    // Number of jobs = 3 * 5 * 5 * 10 = 750
+        // Number of sweeps to benchmark
+    const vector<int> N_sweeps_vals = {
+        1 << 9 
+        1 << 10,
+        1 << 11,
+    };
 
-    const int N_sweeps = 1 << 10;
-    const string out_path = "../../results/Hopfield/timing_comparison.csv";
+    const int    n_rep = 5;
 
-    struct Job { int L; double alpha, temperature, rho; int run; };
+    const string out_path = "../../results/Hopfield/speedup_preliminary.csv";
+
+    struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps};
     vector<Job> jobs;
     int run = 0;
     for (int L : sizes)
         for (double alpha : alpha_vals)
             for (double T : temperatures)
                 for (double rho : rho_vals)
-                    jobs.push_back({L, alpha, T, rho, ++run});
+                    for (double N_sweeps : N_sweeps_vals)
+                        jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
 
     const int nb_runs = jobs.size();
 
@@ -144,7 +151,7 @@ int main() {
         const double beta = 1.0 / job.temperature;
         const int    P    = static_cast<int>(round(N * job.alpha));
         const double rho  = job.rho;
-        const int    n_rep = 7;
+        int N_sweeps = job.N_sweeps;
 
         const bool save    = false;   // no disk I/O, it would bias the timings
         const int  freq    = 1;
