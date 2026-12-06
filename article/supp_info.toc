@@ -6,20 +6,23 @@
 \contentsline {section}{\numberline {I}Method}{2}{section*.3}%
 \contentsline {subsection}{\numberline {A}Code structure}{2}{section*.4}%
 \contentsline {subsection}{\numberline {B}Naive implementation of the classic Metropolis algorithm}{3}{section*.6}%
-\contentsline {subsection}{\numberline {C}Shared random number implementation of the classic Metropolis algorithm}{3}{section*.8}%
-\contentsline {section}{\numberline {II}The Ising model}{4}{section*.10}%
-\contentsline {subsection}{\numberline {A}The model}{4}{section*.11}%
-\contentsline {subsection}{\numberline {B}Bitwise Implementation}{4}{section*.12}%
-\contentsline {subsection}{\numberline {C}Phase diagram}{6}{section*.15}%
-\contentsline {subsection}{\numberline {D}Performance test}{7}{section*.19}%
-\contentsline {section}{\numberline {III}The spin glass model}{10}{section*.21}%
-\contentsline {subsection}{\numberline {A}The Edwards–Anderson model}{10}{section*.22}%
-\contentsline {subsection}{\numberline {B}Bitwise Implementation}{10}{section*.23}%
-\contentsline {subsection}{\numberline {C}Performance test}{11}{section*.25}%
-\contentsline {section}{\numberline {IV}The Hopfield model}{12}{section*.27}%
-\contentsline {subsection}{\numberline {A}Bitwise implementation of the Metropolis algorithm}{12}{section*.28}%
-\contentsline {subsubsection}{\numberline {1}Naive implementation}{13}{section*.30}%
-\contentsline {subsection}{\numberline {B}Probability of the escape condition}{13}{section*.32}%
-\contentsline {subsection}{\numberline {C}Computation of the boundary}{15}{section*.33}%
-\contentsline {subsection}{\numberline {D}Evolution of the maximum overlap of all replicas}{15}{section*.34}%
-\contentsline {section}{\numberline {}References}{16}{section*.36}%
+\contentsline {subsection}{\numberline {C}Shared random number implementation of the classic Metropolis algorithm}{3}{section*.7}%
+\contentsline {section}{\numberline {II}The Ising model}{4}{section*.9}%
+\contentsline {subsection}{\numberline {A}The model}{4}{section*.10}%
+\contentsline {subsection}{\numberline {B}Bitwise Implementation}{4}{section*.11}%
+\contentsline {subsection}{\numberline {C}Phase diagram}{6}{section*.14}%
+\contentsline {subsection}{\numberline {D}Performance test}{7}{section*.18}%
+\contentsline {section}{\numberline {III}The spin glass model}{10}{section*.20}%
+\contentsline {subsection}{\numberline {A}The Edwards–Anderson model}{10}{section*.21}%
+\contentsline {subsection}{\numberline {B}Bitwise Implementation}{10}{section*.22}%
+\contentsline {subsection}{\numberline {C}Performance test}{11}{section*.24}%
+\contentsline {section}{\numberline {IV}The Hopfield model}{12}{section*.26}%
+\contentsline {subsection}{\numberline {A}Naive implementation}{12}{section*.27}%
+\contentsline {subsection}{\numberline {B}Calculations - neighbor implementation}{13}{section*.28}%
+\contentsline {subsection}{\numberline {C}Calculations - overlap implementation}{13}{section*.29}%
+\contentsline {subsection}{\numberline {D}Probability of the escape condition}{14}{section*.30}%
+\contentsline {subsection}{\numberline {E}Neighbors-based implementation of the Metropolis algorithm}{15}{section*.31}%
+\contentsline {subsection}{\numberline {F}Overlaps-based implementation}{16}{section*.33}%
+\contentsline {subsection}{\numberline {G}Computation of the boundary}{17}{section*.34}%
+\contentsline {subsection}{\numberline {H}Evolution of the maximum overlap of all replicas}{17}{section*.35}%
+\contentsline {section}{\numberline {}References}{18}{section*.37}%

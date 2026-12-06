@@ -16,7 +16,7 @@ We here present the structure of the code. It has been entirely written in \text
 The code is built around hierarchical classes. We first implement the topology of the network, which is independent of the type of spin interaction and of the dynamical model considered. On this lattice, we set up the evolution rules (\textit{i.e.} the Metropolis algorithm in our case), and the input/output file management. Then, the combination (topology, dynamics) is applied to one of the three models implemented (Ising, Spin glass or Hopfield) and is implemented either in its standard or bitwise version. This code can be found in \cite{hopfield_code}.
 \subsection{Naive implementation of the classic Metropolis algorithm}
 \nolinenumbers
-\begin{algorithm}[b]
+\begin{algorithm}[H]
 \DontPrintSemicolon
 
 \caption{Standard Metropolis implementation  (naive)}
