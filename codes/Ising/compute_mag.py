@@ -7,7 +7,7 @@ import pandas as pd
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-METHOD     = "bits"                      # puis "bits"
+METHOD     = "nobits"                      # puis "bits"
 base_dir   = f"../../results/Ising/{METHOD}"
 output_dir = f"../../results/Ising/{METHOD}/moments"
 os.makedirs(output_dir, exist_ok=True)

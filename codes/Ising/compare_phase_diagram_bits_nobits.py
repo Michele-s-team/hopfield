@@ -44,7 +44,7 @@ DIFF_COLOR = "0.35"
 # ============================================================
 ROOT        = Path("../../results/Ising")   # contient bits/ et nobits/
 MAG_DIR     = "moments"               # bits/moments/N<N>/T....csv
-N_SELECTION = 50*50                         # None -> premier N trouvé dans bits/
+N_SELECTION = 128*128                         # None -> premier N trouvé dans bits/
 Tc          = 2.0 / np.log(1.0 + np.sqrt(2.0))
 
 
