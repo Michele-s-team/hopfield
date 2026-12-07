@@ -500,6 +500,14 @@ INPUT ./supp_info_hopfield.tex
 INPUT ./supp_info_hopfield.tex
 INPUT ./supp_info_hopfield.tex
 INPUT supp_info_hopfield.tex
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta0.2.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta10.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta10.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta10.pdf
+INPUT ./pictures/ratio_loop_bits_alpha_rho_beta10.pdf
 INPUT ./pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf
 INPUT ./pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf
 INPUT ./pictures/mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf

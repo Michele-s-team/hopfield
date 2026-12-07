@@ -318,6 +318,50 @@ $\mathtt{UnsignedInt}\
 \FloatBarrier
 \subsection{Computation of the boundary}
 \label{subsec:boundary}
+The boundary between the performance regimes of the two algorithms is given by the mean computational cost of a spin update.
+For large systems, this choice of algorithm is crucial to save important computation time. Looking at the algorithms \ref{alg:Hopfield_bitwise_neighbors}, \ref{alg:Hopfield_bitwise_overlaps} and the code's structure \cite{hopfield_code},
+one can obtain the following condition for the overlaps-based algorithm to be more efficient than the neighbors-based one in sufficiently large systems (see subsection~\ref{S-subsec:boundary}):
+
+\begin{equation}
+    2\rho \gtrsim 1 + \frac{\alpha}{c_1}
+    \left[
+        \frac{P_\text{esc}}{1-P_\text{esc}}\,c_0
+        + c_0 + c_2
+    \right].
+\end{equation}
+Where $P_\text{esc}(\alpha, \beta, \rho, N)$ denotes the mean escape probability across all spin updates, identical for both algorithms, while the $c_i$ represent the typical
+computational cost of a single scan trough each considered loop. The cost $c_0$ is of the order of the unit, while $c_1\sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}.
+The cost $c_0$ is adjusted by hand to fit the observed boundary.
+For sufficiently large systems ($N \sim 10^3$), the tight escape condition is often expensive to compute while the escape probability is low, we thus use the large threshold, yielding
+$P_\text{esc}(\alpha, \beta, \rho, N)=e^{-2 \beta \alpha \rho \left(N-1\right)}$.
+In the large N limit, this condition becomes,
+\begin{equation}
+2\rho \gtrsim 1 + \alpha,
+\end{equation}
+with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
+\nolinenumbers
+\begin{figure}[b]
+\centering
+\begin{subfigure}[t]{\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta0.2.pdf}
+  \caption{$\beta = 0.2$}
+  \label{fig:best_algo_bits_lowbeta}
+\end{subfigure}
+
+\vspace{1em}
+
+\begin{subfigure}[t]{\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta10.pdf}
+  \caption{$\beta = 10$}
+  \label{fig:best_algo_bits_highbeta}
+\end{subfigure}
+\caption{\noteBastien{frontière entre les deux régimes de performances des deux méthodes, et l'approximation obtenue, à faible $\beta$ (a) et à $\beta$ élevé (b)}}
+\label{fig:best_algo_bits}
+\end{figure}
+\linenumbers
+
 The boundary between the regions of performance of the two algorithm is given by the mean cost of spin update. With $P_\text{esc}(\alpha, \beta, \rho, N)$ the mean escape probability across all spin updates (identical in both algorithm), the cost of an update in the neighbors-based algorithm is \noteBastien{ref à l'algo}:
 \begin{equation*}
   C_\text{neighbors} = P_\text{esc}\,c_4 + \left(1- P_\text{esc}\right)\langle n_k \rangle\,c_1,
