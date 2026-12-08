@@ -21,7 +21,7 @@ Method: weighted logistic regression (weights |log(t1_nb/t1_ov)|, so cells
 close to the ratio 1, which are noisy, carry little weight) with a small L2 regularisation.
 
 Usage:
-  python fit_boundary.py results/timings_preliminary.csv
+  python fit_boundary.py results/speedup.csv
   python fit_boundary.py a.csv b.csv c.csv --kinds bits --alpha-range 0.05 0.6 --rho-range 0.3 1
 '''
 
