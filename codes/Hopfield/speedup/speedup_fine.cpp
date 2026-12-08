@@ -329,6 +329,66 @@ static double interp_t0(const InitGrid& g, const vector<double>& f, double rho, 
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Single regime over the whole preliminary grid (boundary = NaN, winner unknown):
+// infer the winner from the displacement of the boundary over the other betas.
+//
+// f(T) = fraction of the preliminary (rho, alpha) grid where overlaps wins,
+// computed for every beta with a fitted line, then interpolated (if the beta is
+// bracketed by fitted betas) or linearly extrapolated from the two nearest
+// fitted betas on the same side, in T = 1/beta (the scanned variable).
+//   f >= f_hi -> overlaps everywhere ; f <= f_lo -> neighbors everywhere ;
+//   otherwise the trend is not clear: stays Unknown (both algorithms timed).
+
+static double overlaps_fraction(const Boundary& B, const InitGrid& g) {
+    long n = 0, n_ov = 0;
+    for (double r : g.rho)
+        for (double a : g.alpha) { ++n; n_ov += (side_of(B, r, a) > 0); }
+    return n ? double(n_ov) / n : NaN;
+}
+
+static void infer_single_regimes(BoundaryTable& bt, const map<int, InitGrid>& init,
+                                 double f_lo, double f_hi) {
+    for (auto& kv : bt) {
+        const auto it = init.find(kv.first);
+        if (it == init.end()) continue;
+        auto& v = kv.second;
+
+        // fitted betas only (inferred ones are never used to infer others)
+        vector<double> T_line, f_line;
+        for (const auto& p : v)
+            if (p.second.regime == Regime::Line) {
+                T_line.push_back(1.0 / p.first);
+                f_line.push_back(overlaps_fraction(p.second, it->second));
+            }
+        if (T_line.empty()) continue;
+        // sort by T
+        vector<size_t> idx(T_line.size());
+        iota(idx.begin(), idx.end(), 0);
+        sort(idx.begin(), idx.end(), [&](size_t x, size_t y) { return T_line[x] < T_line[y]; });
+        vector<double> T, f;
+        for (size_t k : idx) { T.push_back(T_line[k]); f.push_back(f_line[k]); }
+
+        for (auto& p : v) {
+            if (p.second.regime != Regime::Unknown) continue;
+            const double t = 1.0 / p.first;
+            const size_t m = T.size();
+            const size_t up = size_t(upper_bound(T.begin(), T.end(), t) - T.begin());   // first T > t
+            double fe;
+            if (m == 1)            fe = f[0];
+            else if (up == 0)      fe = f[0] + (f[1] - f[0]) * (t - T[0]) / (T[1] - T[0]);
+            else if (up == m)      fe = f[m - 1] + (f[m - 1] - f[m - 2]) * (t - T[m - 1]) / (T[m - 1] - T[m - 2]);
+            else                   fe = f[up - 1] + (f[up] - f[up - 1]) * (t - T[up - 1]) / (T[up] - T[up - 1]);
+
+            const char* res = "unknown (both timed)";
+            if (fe >= f_hi)      { p.second.regime = Regime::AllOverlaps;  res = "overlaps everywhere"; }
+            else if (fe <= f_lo) { p.second.regime = Regime::AllNeighbors; res = "neighbors everywhere"; }
+            cout << "[infer] N=" << kv.first << " beta=" << p.first
+                 << ": no boundary, overlaps fraction extrapolated = " << fe << " -> " << res << "\n";
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 static vector<double> make_grid(double lo, double hi, double step) {
     vector<double> v;
@@ -345,7 +405,7 @@ int main() {
     //   "bits" | "nobits_indep" | "nobits_shared"
     const string kind_name = "bits";
 
-    const string res_dir       = "../../../results/Hopfield/speedup";
+    const string res_dir       = "../../../results/Hopfield/speedup/";
     const string init_path     = res_dir + "init_times_" + kind_name + ".csv";
     const string boundary_path = res_dir + "boundary_"   + kind_name + ".csv";
     const string out_path      = res_dir + "speedup_fine_" + kind_name + ".csv";
@@ -368,6 +428,11 @@ int main() {
     const int N_sweeps = 1 << 11;
     const int n_rep    = 5;
 
+    // Single-regime betas: thresholds on the extrapolated overlaps fraction
+    const bool   infer_single = true;
+    const double infer_f_lo   = 0.25;   // <= : neighbors everywhere
+    const double infer_f_hi   = 0.75;   // >= : overlaps everywhere
+
     const bool print_maps = true;    // map of the plan per (N, beta)
     const bool dry_run    = false;   // true: print the plan only, run nothing
 
@@ -388,6 +453,7 @@ int main() {
     try {
         boundaries = read_boundaries(boundary_path);
         init       = read_init(init_path);
+        if (infer_single) infer_single_regimes(boundaries, init, infer_f_lo, infer_f_hi);
     } catch (const exception& e) {
         cerr << "Error: " << e.what() << "\n";
         return 1;
