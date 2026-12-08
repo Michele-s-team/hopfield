@@ -437,7 +437,7 @@ int main() {
     const double infer_f_lo   = 0.25;   // <= : neighbors everywhere
     const double infer_f_hi   = 0.75;   // >= : overlaps everywhere
 
-    const bool print_maps = true;    // map of the plan per (method, N, beta)
+    const bool print_maps = false;    // map of the plan per (method, N, beta)
     const bool dry_run    = false;   // true: print the plan only, run nothing
 
     sort(alpha_vals.begin(), alpha_vals.end());
@@ -557,7 +557,8 @@ int main() {
 
     const int nb_runs = int(jobs.size());
     long meas_tot = 0, meas_max = 0;
-    cout << "\nPlan: " << nb_runs << " cells\n";
+    cout << " ========== \n";
+         << "Plan: " << nb_runs << " cells\n";
     for (int k = 0; k < NK; ++k) {
         if (!use_kind[k]) continue;
         const long m = 2 * n_both[k] + n_nb_only[k] + n_ov_only[k];
@@ -570,7 +571,8 @@ int main() {
              << defaultfloat << setprecision(6);
     }
     cout << "  total measurements: " << meas_tot << " / " << meas_max << " (" << fixed << setprecision(1)
-         << 100.0 * meas_tot / double(max(1L, meas_max)) << "%)\n" << defaultfloat << setprecision(6);
+         << 100.0 * meas_tot / double(max(1L, meas_max)) << "%)\n" << defaultfloat << setprecision(6)<<"\n";
+         << " =========="<<endl;
     if (dry_run) return 0;
 
     // ── Output: same 6 time columns as speedup.cpp + plan / t0 / t1 per method ─
