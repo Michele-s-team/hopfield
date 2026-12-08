@@ -1,7 +1,8 @@
 // speedup_fine.cpp
 //
-// Fine-grid benchmark "neighbors vs overlaps", driven by the outputs of
-// fit_boundary.py on the preliminary run:
+// Fine-grid benchmark "neighbors vs overlaps" for the three methods
+// (nobits_indep, nobits_shared, bits), driven by the outputs of fit_boundary.py
+// on the preliminary run, read for EACH method:
 //   - init_times_<kind>.csv : t0(N, rho, alpha) (initialisation time, averaged over beta)
 //   - boundary_<kind>.csv   : line c1*rho >= c2*alpha + c3 (overlaps wins) per (N, beta)
 //
@@ -14,6 +15,9 @@
 //      along rho and +-near_alpha cells along alpha, one cell lies on the other
 //      side (or if the side is unknown): BOTH algorithms are timed there;
 //   4) elsewhere, only the algorithm predicted to be faster is timed.
+// Steps 1-4 are done separately for each method (its own boundary), but every
+// method of a given cell runs in the same job, on the same graph, patterns,
+// initial states and evolution seeds, in series (as in speedup.cpp).
 //
 // A single N_sweeps is used: t0 is known from the preliminary run, so
 //   t1 = (t_median - t0) / N_sweeps.
@@ -397,18 +401,18 @@ static vector<double> make_grid(double lo, double hi, double step) {
     return v;
 }
 
-enum class Kind { Bits, ClassicIndep, ClassicShared };
+// Methods, in the order of speedup.cpp
+enum K { K_INDEP = 0, K_SHARED = 1, K_BITS = 2, NK = 3 };
+static const char* kind_name[NK]   = {"nobits_indep", "nobits_shared", "bits"};
+static const char* kind_prefix[NK] = {"classic_indep", "classic_shared", "bitwise"};
 
 int main() {
     // ── Parameters ────────────────────────────────────────────────────────────
-    // Method compared (same name as the --kinds of fit_boundary.py):
-    //   "bits" | "nobits_indep" | "nobits_shared"
-    const string kind_name = "bits";
+    // Methods to run (each needs init_times_<kind>.csv and boundary_<kind>.csv)
+    const bool use_kind[NK] = {true, true, true};   // nobits_indep, nobits_shared, bits
 
-    const string res_dir       = "../../../results/Hopfield/speedup/";
-    const string init_path     = res_dir + "init_times_" + kind_name + ".csv";
-    const string boundary_path = res_dir + "boundary_"   + kind_name + ".csv";
-    const string out_path      = res_dir + "speedup_fine_" + kind_name + ".csv";
+    const string res_dir  = "../../../results/Hopfield/speedup/";
+    const string out_path = res_dir + "speedup_fine.csv";
 
     // Fine grid
     vector<int>    sizes        = {16};
@@ -433,131 +437,157 @@ int main() {
     const double infer_f_lo   = 0.25;   // <= : neighbors everywhere
     const double infer_f_hi   = 0.75;   // >= : overlaps everywhere
 
-    const bool print_maps = true;    // map of the plan per (N, beta)
+    const bool print_maps = true;    // map of the plan per (method, N, beta)
     const bool dry_run    = false;   // true: print the plan only, run nothing
-
-    // ── Method ────────────────────────────────────────────────────────────────
-    Kind kind;
-    string prefix;
-    if      (kind_name == "bits")          { kind = Kind::Bits;          prefix = "t_bitwise"; }
-    else if (kind_name == "nobits_indep")  { kind = Kind::ClassicIndep;  prefix = "t_classic_indep"; }
-    else if (kind_name == "nobits_shared") { kind = Kind::ClassicShared; prefix = "t_classic_shared"; }
-    else { cerr << "unknown kind: " << kind_name << "\n"; return 1; }
 
     sort(alpha_vals.begin(), alpha_vals.end());
     sort(rho_vals.begin(), rho_vals.end());
 
-    // ── Preliminary results ───────────────────────────────────────────────────
-    BoundaryTable      boundaries;
-    map<int, InitGrid> init;
-    try {
-        boundaries = read_boundaries(boundary_path);
-        init       = read_init(init_path);
-        if (infer_single) infer_single_regimes(boundaries, init, infer_f_lo, infer_f_hi);
-    } catch (const exception& e) {
-        cerr << "Error: " << e.what() << "\n";
-        return 1;
+    // ── Preliminary results, per method ──────────────────────────────────────
+    BoundaryTable      boundaries[NK];
+    map<int, InitGrid> init[NK];
+    for (int k = 0; k < NK; ++k) {
+        if (!use_kind[k]) continue;
+        const string ip = res_dir + "init_times_" + kind_name[k] + ".csv";
+        const string bp = res_dir + "boundary_"   + kind_name[k] + ".csv";
+        try {
+            boundaries[k] = read_boundaries(bp);
+            init[k]       = read_init(ip);
+            cout << "[" << kind_name[k] << "] read " << bp << " and " << ip << "\n";
+            if (infer_single) infer_single_regimes(boundaries[k], init[k], infer_f_lo, infer_f_hi);
+        } catch (const exception& e) {
+            cerr << "Error [" << kind_name[k] << "]: " << e.what() << "\n";
+            return 1;
+        }
     }
-    cout << "read " << boundary_path << " and " << init_path << "\n";
 
     // ── Plan ──────────────────────────────────────────────────────────────────
     struct Job {
         int L; double alpha, temperature, rho; int run;
-        bool do_nb, do_ov, near; int side; const char* beta_source;
-        double t0_nb, t0_ov;
+        // per method
+        bool do_nb[NK], do_ov[NK], near[NK]; int side[NK]; const char* source[NK];
+        double t0_nb[NK], t0_ov[NK];
     };
     vector<Job> jobs;
     int run = 0;
-    long n_both = 0, n_nb_only = 0, n_ov_only = 0;
+    long n_both[NK] = {0}, n_nb_only[NK] = {0}, n_ov_only[NK] = {0};
     const int nr = int(rho_vals.size()), na = int(alpha_vals.size());
 
     for (int L : sizes) {
         const int N = L * L;
-        if (!boundaries.count(N) || !init.count(N)) {
-            cerr << "Error: N=" << N << " missing from the preliminary files\n";
-            return 1;
-        }
-        const InitGrid& ig = init.at(N);
+        for (int k = 0; k < NK; ++k)
+            if (use_kind[k] && (!boundaries[k].count(N) || !init[k].count(N))) {
+                cerr << "Error [" << kind_name[k] << "]: N=" << N << " missing from the preliminary files\n";
+                return 1;
+            }
 
         for (double T : temperatures) {
             const double beta = 1.0 / T;
-            const BetaPlan P = plan_for_beta(boundaries.at(N), beta);
-            const bool is_mean    = (P.beta_lo != P.beta_hi);
-            const int  near_rho   = is_mean ? near_rho_mean   : near_rho_exact;
-            const int  near_alpha = is_mean ? near_alpha_mean : near_alpha_exact;
 
-            // side of each fine cell
-            vector<vector<int>> side(nr, vector<int>(na));
-            for (int i = 0; i < nr; ++i)
-                for (int j = 0; j < na; ++j)
-                    side[i][j] = side_planned(P, rho_vals[i], alpha_vals[j]);
+            // side / near grids and source, per method
+            vector<vector<int>>  side[NK];
+            vector<vector<char>> near[NK];
+            const char*          source[NK] = {"", "", ""};
 
-            // near the boundary: unknown side, or other side within the window
-            vector<vector<char>> near(nr, vector<char>(na, 0));
-            for (int i = 0; i < nr; ++i)
-                for (int j = 0; j < na; ++j) {
-                    bool nr_ = (side[i][j] == 0);
-                    for (int di = -near_rho; di <= near_rho && !nr_; ++di)
-                        for (int dj = -near_alpha; dj <= near_alpha && !nr_; ++dj) {
-                            const int ii = i + di, jj = j + dj;
-                            if (ii >= 0 && ii < nr && jj >= 0 && jj < na && side[ii][jj] != side[i][j])
-                                nr_ = true;
-                        }
-                    near[i][j] = nr_;
-                }
+            for (int k = 0; k < NK; ++k) {
+                side[k].assign(nr, vector<int>(na, 0));
+                near[k].assign(nr, vector<char>(na, 0));
+                if (!use_kind[k]) continue;
 
-            if (print_maps) {
-                cout << "\nN=" << N << " beta=" << beta << " (" << P.source;
-                if (P.beta_lo != P.beta_hi) cout << " of beta=" << P.beta_lo << " and " << P.beta_hi;
-                else                        cout << ": beta=" << P.beta_lo;
-                cout << ", window +-" << near_rho << " rho, +-" << near_alpha << " alpha)  B=both, o=overlaps, n=neighbors; rows=alpha (top=max), cols=rho\n";
-                for (int j = na - 1; j >= 0; --j) {
-                    cout << "  " << setw(6) << alpha_vals[j] << " ";
-                    for (int i = 0; i < nr; ++i)
-                        cout << (near[i][j] ? 'B' : (side[i][j] > 0 ? 'o' : 'n'));
-                    cout << "\n";
+                const BetaPlan P = plan_for_beta(boundaries[k].at(N), beta);
+                source[k] = P.source;
+                const bool is_mean    = (P.beta_lo != P.beta_hi);
+                const int  near_rho   = is_mean ? near_rho_mean   : near_rho_exact;
+                const int  near_alpha = is_mean ? near_alpha_mean : near_alpha_exact;
+
+                for (int i = 0; i < nr; ++i)
+                    for (int j = 0; j < na; ++j)
+                        side[k][i][j] = side_planned(P, rho_vals[i], alpha_vals[j]);
+
+                for (int i = 0; i < nr; ++i)
+                    for (int j = 0; j < na; ++j) {
+                        bool nr_ = (side[k][i][j] == 0);
+                        for (int di = -near_rho; di <= near_rho && !nr_; ++di)
+                            for (int dj = -near_alpha; dj <= near_alpha && !nr_; ++dj) {
+                                const int ii = i + di, jj = j + dj;
+                                if (ii >= 0 && ii < nr && jj >= 0 && jj < na && side[k][ii][jj] != side[k][i][j])
+                                    nr_ = true;
+                            }
+                        near[k][i][j] = nr_;
+                    }
+
+                if (print_maps) {
+                    cout << "\n[" << kind_name[k] << "] N=" << N << " beta=" << beta << " (" << P.source;
+                    if (is_mean) cout << " of beta=" << P.beta_lo << " and " << P.beta_hi;
+                    else         cout << ": beta=" << P.beta_lo;
+                    cout << ", window +-" << near_rho << " rho, +-" << near_alpha
+                         << " alpha)  B=both, o=overlaps, n=neighbors; rows=alpha (top=max), cols=rho\n";
+                    for (int j = na - 1; j >= 0; --j) {
+                        cout << "  " << setw(6) << alpha_vals[j] << " ";
+                        for (int i = 0; i < nr; ++i)
+                            cout << (near[k][i][j] ? 'B' : (side[k][i][j] > 0 ? 'o' : 'n'));
+                        cout << "\n";
+                    }
                 }
             }
 
+            // one job per cell, holding the plan of every method
             for (int i = 0; i < nr; ++i)
                 for (int j = 0; j < na; ++j) {
                     Job job;
                     job.L = L; job.alpha = alpha_vals[j]; job.temperature = T; job.rho = rho_vals[i];
                     job.run = ++run;
-                    job.near  = near[i][j];
-                    job.side  = side[i][j];
-                    job.do_nb = job.near || side[i][j] < 0;
-                    job.do_ov = job.near || side[i][j] > 0;
-                    job.beta_source = P.source;
-                    job.t0_nb = interp_t0(ig, ig.t0_nb, job.rho, job.alpha);
-                    job.t0_ov = interp_t0(ig, ig.t0_ov, job.rho, job.alpha);
-                    if (job.do_nb && job.do_ov) ++n_both;
-                    else if (job.do_nb)         ++n_nb_only;
-                    else                        ++n_ov_only;
+                    for (int k = 0; k < NK; ++k) {
+                        job.near[k]   = near[k][i][j];
+                        job.side[k]   = side[k][i][j];
+                        job.source[k] = source[k];
+                        job.do_nb[k]  = use_kind[k] && (job.near[k] || job.side[k] < 0);
+                        job.do_ov[k]  = use_kind[k] && (job.near[k] || job.side[k] > 0);
+                        job.t0_nb[k]  = use_kind[k] ? interp_t0(init[k].at(N), init[k].at(N).t0_nb, job.rho, job.alpha) : NaN;
+                        job.t0_ov[k]  = use_kind[k] ? interp_t0(init[k].at(N), init[k].at(N).t0_ov, job.rho, job.alpha) : NaN;
+                        if (!use_kind[k]) continue;
+                        if (job.do_nb[k] && job.do_ov[k]) ++n_both[k];
+                        else if (job.do_nb[k])            ++n_nb_only[k];
+                        else                              ++n_ov_only[k];
+                    }
                     jobs.push_back(job);
                 }
         }
     }
 
     const int nb_runs = int(jobs.size());
-    cout << "\nPlan: " << nb_runs << " cells | both: " << n_both
-         << " | neighbors only: " << n_nb_only << " | overlaps only: " << n_ov_only
-         << " | measurements: " << (2 * n_both + n_nb_only + n_ov_only)
-         << " / " << 2 * nb_runs << " (" << fixed << setprecision(1)
-         << 100.0 * (2 * n_both + n_nb_only + n_ov_only) / (2.0 * nb_runs) << "%)\n"
-         << defaultfloat << setprecision(6);
+    long meas_tot = 0, meas_max = 0;
+    cout << "\nPlan: " << nb_runs << " cells\n";
+    for (int k = 0; k < NK; ++k) {
+        if (!use_kind[k]) continue;
+        const long m = 2 * n_both[k] + n_nb_only[k] + n_ov_only[k];
+        meas_tot += m;
+        meas_max += 2L * nb_runs;
+        cout << "  [" << setw(13) << kind_name[k] << "] both: " << n_both[k]
+             << " | neighbors only: " << n_nb_only[k] << " | overlaps only: " << n_ov_only[k]
+             << " | measurements: " << m << " / " << 2L * nb_runs
+             << " (" << fixed << setprecision(1) << 100.0 * m / (2.0 * nb_runs) << "%)\n"
+             << defaultfloat << setprecision(6);
+    }
+    cout << "  total measurements: " << meas_tot << " / " << meas_max << " (" << fixed << setprecision(1)
+         << 100.0 * meas_tot / double(max(1L, meas_max)) << "%)\n" << defaultfloat << setprecision(6);
     if (dry_run) return 0;
 
-    // ── Output ────────────────────────────────────────────────────────────────
+    // ── Output: same 6 time columns as speedup.cpp + plan / t0 / t1 per method ─
     ofstream out(out_path);
     if (!out) { cerr << "cannot write " << out_path << "\n"; return 1; }
-    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep,beta_source,near_boundary,predicted,"
-           "run_neighbors,run_overlaps";
-    for (const char* m : {"neighbors", "overlaps"})
-        for (const char* s : {"mean", "min", "max", "median"})
-            out << "," << prefix << "_" << m << "_" << s;
-    out << ",t0_neighbors,t0_overlaps,t1_neighbors,t1_overlaps,winner\n";
-    out << setprecision(10);
+    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
+    for (int k = 0; k < NK; ++k)
+        for (const char* m : {"neighbors", "overlaps"})
+            for (const char* s : {"mean", "min", "max", "median"})
+                out << ",t_" << kind_prefix[k] << "_" << m << "_" << s;
+    for (int k = 0; k < NK; ++k) {
+        const string p = kind_name[k];
+        out << "," << p << "_beta_source," << p << "_near_boundary," << p << "_predicted,"
+            << p << "_t0_neighbors," << p << "_t0_overlaps,"
+            << p << "_t1_neighbors," << p << "_t1_overlaps," << p << "_winner";
+    }
+    out << "\n" << setprecision(10);
     out.flush();
 
     auto start_all = chrono::steady_clock::now();
@@ -577,22 +607,23 @@ int main() {
 
         gsl_rng* ran = gsl_rng_alloc(gsl_rng_gfsr4);
 
-        // bits_nb always exists: it builds the graph, the patterns and the initial states
+        // ── Models (bits_nb always: it builds graph, patterns, initial states) ─
         HopfieldBits bits_nb(N, beta, N_sweeps, P);
         unique_ptr<HopfieldBits>   bits_ov;
-        unique_ptr<HopfieldNoBits> classic;
+        unique_ptr<HopfieldNoBits> classic;    // used for indep AND shared RNG
+        const bool need_classic = job.do_nb[K_INDEP] || job.do_ov[K_INDEP] ||
+                                  job.do_nb[K_SHARED] || job.do_ov[K_SHARED];
 
         using CfgT     = decay_t<decltype(bits_nb.getSpinsConfig())>;
         using CfgBitsT = decay_t<decltype(bits_nb.getSpinsConfigBits())>;
 
         gsl_rng_set(ran, seed_graph(job.run));
         bits_nb.initNetwork_RegularRandom(rho, ran);
-        if (kind == Kind::Bits) {
-            if (job.do_ov) {
-                bits_ov.reset(new HopfieldBits(N, beta, N_sweeps, P));
-                copy_graph(bits_nb, *bits_ov);
-            }
-        } else {
+        if (job.do_ov[K_BITS]) {
+            bits_ov.reset(new HopfieldBits(N, beta, N_sweeps, P));
+            copy_graph(bits_nb, *bits_ov);
+        }
+        if (need_classic) {
             classic.reset(new HopfieldNoBits(N, beta, N_sweeps, P));
             copy_graph(bits_nb, *classic);
         }
@@ -620,93 +651,106 @@ int main() {
             init_bits[i] = bits_nb.getSpinsConfigBits();
         }
 
-        vector<CfgT> end_nb(n_rep), end_ov(n_rep);
         auto seed_of = [&](int i) { return seed_evol_rep(job.run, i); };
 
-        auto reset_bits = [&](HopfieldBits& m, int i) {
-            m.initSpinsFromConfigBits(init_bits[i]);
-            m.toCanonical();
-        };
-        auto post_bits = [&](HopfieldBits& m, vector<CfgT>& e, int i) {
-            m.toCanonical();
-            e[i] = m.getSpinsConfig();
+        // start / end snapshots [method][0=nb, 1=ov][rep], all untimed
+        vector<CfgT> start[NK][2], end_[NK][2];
+        for (int k = 0; k < NK; ++k)
+            for (int o = 0; o < 2; ++o) { start[k][o].resize(n_rep); end_[k][o].resize(n_rep); }
+
+        // One measurement: method k, formulation ov (false = neighbors)
+        auto measure = [&](int k, bool ov) -> Stats {
+            vector<CfgT>& st = start[k][ov];
+            vector<CfgT>& en = end_[k][ov];
+            if (k == K_BITS) {
+                HopfieldBits& m = ov ? *bits_ov : bits_nb;
+                return compute_stats(repeat_timed(n_rep, ran, seed_of,
+                    [&](int i) { m.initSpinsFromConfigBits(init_bits[i]); m.toCanonical(); st[i] = m.getSpinsConfig(); },
+                    [&] { if (ov) m.runSweeps_overlaps(ran, save, freq, burn_in);
+                          else    m.runSweeps_neighbors(ran, save, freq, burn_in); },
+                    [&](int i) { m.toCanonical(); en[i] = m.getSpinsConfig(); }));
+            }
+            return compute_stats(repeat_timed(n_rep, ran, seed_of,
+                [&](int i) { classic->initSpinsFromConfig(init_cfg[i]); st[i] = classic->getSpinsConfig(); },
+                [&] {
+                    if (k == K_INDEP) { if (ov) classic->runSweepsIndependentRNG_overlaps(ran, save, freq);
+                                        else    classic->runSweepsIndependentRNG_neighbors(ran, save, freq); }
+                    else              { if (ov) classic->runSweepsSharedRNG_overlaps(ran, save, freq);
+                                        else    classic->runSweepsSharedRNG_neighbors(ran, save, freq); } },
+                [&](int i) { en[i] = classic->getSpinsConfig(); }));
         };
 
-        Stats s_nb, s_ov;   // NaN if not measured
-
-        if (job.do_nb) {
-            if (kind == Kind::Bits)
-                s_nb = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { reset_bits(bits_nb, i); },
-                    [&] { bits_nb.runSweeps_neighbors(ran, save, freq, burn_in); },
-                    [&](int i) { post_bits(bits_nb, end_nb, i); }));
-            else if (kind == Kind::ClassicIndep)
-                s_nb = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { classic->initSpinsFromConfig(init_cfg[i]); },
-                    [&] { classic->runSweepsIndependentRNG_neighbors(ran, save, freq); },
-                    [&](int i) { end_nb[i] = classic->getSpinsConfig(); }));
-            else
-                s_nb = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { classic->initSpinsFromConfig(init_cfg[i]); },
-                    [&] { classic->runSweepsSharedRNG_neighbors(ran, save, freq); },
-                    [&](int i) { end_nb[i] = classic->getSpinsConfig(); }));
+        // ── Measurements, in series, same order as speedup.cpp ───────────────
+        Stats s[NK][2];   // NaN if not measured
+        for (int k = 0; k < NK; ++k) {
+            if (job.do_nb[k]) s[k][0] = measure(k, false);
+            if (job.do_ov[k]) s[k][1] = measure(k, true);
         }
 
-        if (job.do_ov) {
-            if (kind == Kind::Bits)
-                s_ov = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { reset_bits(*bits_ov, i); },
-                    [&] { bits_ov->runSweeps_overlaps(ran, save, freq, burn_in); },
-                    [&](int i) { post_bits(*bits_ov, end_ov, i); }));
-            else if (kind == Kind::ClassicIndep)
-                s_ov = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { classic->initSpinsFromConfig(init_cfg[i]); },
-                    [&] { classic->runSweepsIndependentRNG_overlaps(ran, save, freq); },
-                    [&](int i) { end_ov[i] = classic->getSpinsConfig(); }));
-            else
-                s_ov = compute_stats(repeat_timed(n_rep, ran, seed_of,
-                    [&](int i) { classic->initSpinsFromConfig(init_cfg[i]); },
-                    [&] { classic->runSweepsSharedRNG_overlaps(ran, save, freq); },
-                    [&](int i) { end_ov[i] = classic->getSpinsConfig(); }));
+        // ── Consistency checks (outside every timed region) ──────────────────
+        auto check = [&](const char* stage, int ka, int oa, int kb, int ob, int i, const CfgT& a, const CfgT& b) {
+            if (!IO.check_equality_configs(a, b, N)) {
+                #pragma omp critical(print_check)
+                cout << "[FAILED] run " << job.run << " rep " << i << " | " << stage << " | "
+                     << kind_name[ka] << (oa ? "(ov)" : "(nb)") << " vs "
+                     << kind_name[kb] << (ob ? "(ov)" : "(nb)") << "\n";
+            }
+        };
+        auto ran_ = [&](int k, int o) { return o ? job.do_ov[k] : job.do_nb[k]; };
+        for (int i = 0; i < n_rep; ++i) {
+            // before evolution: every measured model starts from init_cfg[i]
+            for (int k = 0; k < NK; ++k)
+                for (int o = 0; o < 2; ++o)
+                    if (ran_(k, o)) check("before", k, o, k, o, i, start[k][o][i], init_cfg[i]);
+            // after evolution: shared RNG and bits must all agree
+            const int grp[4][2] = {{K_SHARED, 0}, {K_SHARED, 1}, {K_BITS, 0}, {K_BITS, 1}};
+            for (int a = 0; a < 4; ++a)
+                for (int b = a + 1; b < 4; ++b)
+                    if (ran_(grp[a][0], grp[a][1]) && ran_(grp[b][0], grp[b][1]))
+                        check("after shared RNG", grp[a][0], grp[a][1], grp[b][0], grp[b][1], i,
+                              end_[grp[a][0]][grp[a][1]][i], end_[grp[b][0]][grp[b][1]][i]);
+            // independent RNG: nb vs ov
+            if (ran_(K_INDEP, 0) && ran_(K_INDEP, 1))
+                check("after indep RNG", K_INDEP, 0, K_INDEP, 1, i, end_[K_INDEP][0][i], end_[K_INDEP][1][i]);
         }
 
-        // Consistency: with a shared RNG (bits, nobits_shared), nb and ov must end identically
-        if (job.do_nb && job.do_ov && kind != Kind::ClassicIndep)
-            for (int i = 0; i < n_rep; ++i)
-                if (!IO.check_equality_configs(end_nb[i], end_ov[i], N)) {
-                    #pragma omp critical(print_check)
-                    cout << "[FAILED] run " << job.run << " rep " << i << " | neighbors vs overlaps after evolution\n";
-                }
-
-        // t1 = (t - t0) / S
-        const double t1_nb = (s_nb.median - job.t0_nb) / N_sweeps;
-        const double t1_ov = (s_ov.median - job.t0_ov) / N_sweeps;
-        const char* predicted = job.side > 0 ? "overlaps" : (job.side < 0 ? "neighbors" : "unknown");
-        const char* winner;
-        if (job.do_nb && job.do_ov) {
-            if (isfinite(t1_nb) && isfinite(t1_ov)) winner = (t1_nb >= t1_ov) ? "overlaps" : "neighbors";
-            else                                    winner = (s_nb.median >= s_ov.median) ? "overlaps" : "neighbors";
-        } else {
-            winner = job.do_ov ? "overlaps" : "neighbors";
+        // ── t1 and winner, per method ────────────────────────────────────────
+        double t1[NK][2];
+        const char* winner[NK];
+        const char* predicted[NK];
+        for (int k = 0; k < NK; ++k) {
+            t1[k][0] = (s[k][0].median - job.t0_nb[k]) / N_sweeps;
+            t1[k][1] = (s[k][1].median - job.t0_ov[k]) / N_sweeps;
+            predicted[k] = !use_kind[k] ? "" : job.side[k] > 0 ? "overlaps" : (job.side[k] < 0 ? "neighbors" : "unknown");
+            if (!use_kind[k])                     winner[k] = "";
+            else if (job.do_nb[k] && job.do_ov[k]) {
+                if (isfinite(t1[k][0]) && isfinite(t1[k][1])) winner[k] = (t1[k][0] >= t1[k][1]) ? "overlaps" : "neighbors";
+                else winner[k] = (s[k][0].median >= s[k][1].median) ? "overlaps" : "neighbors";
+            } else winner[k] = job.do_ov[k] ? "overlaps" : "neighbors";
         }
 
         #pragma omp critical(write_csv)
         {
             out << N << "," << rho << "," << job.alpha << "," << P << "," << beta << ","
-                << k_eff << "," << N_sweeps << "," << n_rep << ","
-                << job.beta_source << "," << int(job.near) << "," << predicted << ","
-                << int(job.do_nb) << "," << int(job.do_ov) << ",";
-            write_stats(out, s_nb); out << ",";
-            write_stats(out, s_ov); out << ",";
-            out << job.t0_nb << "," << job.t0_ov << "," << t1_nb << "," << t1_ov << "," << winner << "\n";
+                << k_eff << "," << N_sweeps << "," << n_rep;
+            for (int k = 0; k < NK; ++k)
+                for (int o = 0; o < 2; ++o) { out << ","; write_stats(out, s[k][o]); }
+            for (int k = 0; k < NK; ++k)
+                out << "," << job.source[k] << "," << int(job.near[k]) << "," << predicted[k]
+                    << "," << job.t0_nb[k] << "," << job.t0_ov[k]
+                    << "," << t1[k][0] << "," << t1[k][1] << "," << winner[k];
+            out << "\n";
             out.flush();
 
             cout << "Run " << job.run << "/" << nb_runs
                  << " (N=" << N << ", rho=" << rho << ", alpha=" << job.alpha << ", beta=" << beta
-                 << ", k=" << k_eff << ")"
-                 << (job.near ? " [near]" : "")
-                 << " median nb=" << s_nb.median << "s ov=" << s_ov.median << "s -> " << winner
-                 << " | thread=" << omp_get_thread_num() << "\n";
+                 << ", k=" << k_eff << ") median:";
+            for (int k = 0; k < NK; ++k) {
+                if (!use_kind[k]) continue;
+                cout << " " << kind_name[k] << (job.near[k] ? "*" : "")
+                     << "[nb=" << s[k][0].median << "s, ov=" << s[k][1].median << "s -> " << winner[k] << "]";
+            }
+            cout << " | thread=" << omp_get_thread_num() << "\n";
         }
 
         gsl_rng_free(ran);
