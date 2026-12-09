@@ -557,7 +557,7 @@ int main() {
 
     const int nb_runs = int(jobs.size());
     long meas_tot = 0, meas_max = 0;
-    cout << "\n========== \n"
+    cout << "\n=============== \n"
          << "Plan: " << nb_runs << " cells\n";
     for (int k = 0; k < NK; ++k) {
         if (!use_kind[k]) continue;
@@ -571,7 +571,8 @@ int main() {
              << defaultfloat << setprecision(6);
     }
     cout << "  total measurements: " << meas_tot << " / " << meas_max << " (" << fixed << setprecision(1)
-         << 100.0 * meas_tot / double(max(1L, meas_max)) << "%)\n" << defaultfloat << setprecision(6)<< "\n=========="<<endl;
+         << 100.0 * meas_tot / double(max(1L, meas_max)) << "%)\n" << defaultfloat << setprecision(6)
+         << "==============="<<endl;
     if (dry_run) return 0;
 
     // ── Output: same 6 time columns as speedup.cpp + plan / t0 / t1 per method ─
