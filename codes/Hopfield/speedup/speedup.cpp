@@ -99,7 +99,7 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {16};
+    vector<int>    sizes        = {20, 24, 28};
     vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
     vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
