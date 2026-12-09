@@ -416,8 +416,8 @@ int main() {
 
     // Fine grid
     vector<int>    sizes        = {16};
-    vector<double> alpha_vals   = make_grid(0.05,  0.8, 0.025);
-    vector<double> rho_vals     = make_grid(0.05,  1.0, 0.025);
+    vector<double> alpha_vals   = make_grid(0.05,  0.8, 0.05);
+    vector<double> rho_vals     = make_grid(0.05,  1.0, 0.05);
     vector<double> temperatures = make_grid(0.05,  1.0, 0.05);
 
     // "Near the boundary": half-width of the window, in number of fine cells
