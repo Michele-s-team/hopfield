@@ -20,7 +20,7 @@
 %%   \import{<path to file>}{<filename>.pdf_tex}
 %% Alternatively, one can specify
 %%   \graphicspath{{<path to file>/}}
-%% 
+%%
 %% For more information, please see info/svg-inkscape on CTAN:
 %%   http://tug.ctan.org/tex-archive/info/svg-inkscape
 %%
@@ -61,23 +61,23 @@
 
   \put(0.315,0.335){\color[rgb]{0,0,0}\makebox(0,0)[lt]{%
     \fontsize{15pt}{15pt}\selectfont
-    \smash{\begin{tabular}[t]{l}$S_2$\end{tabular}}}}
+    \smash{\begin{tabular}[t]{l}$S_1$\end{tabular}}}}
 
   \put(0.59,0.335){\color[rgb]{0,0,0}\makebox(0,0)[lt]{%
     \fontsize{15pt}{15pt}\selectfont
-    \smash{\begin{tabular}[t]{l}$S_3$\end{tabular}}}}
+    \smash{\begin{tabular}[t]{l}$S_1$\end{tabular}}}}
 
   \put(0.04,0.06){\color[rgb]{0,0,0}\makebox(0,0)[lt]{%
     \fontsize{15pt}{15pt}\selectfont
-    \smash{\begin{tabular}[t]{l}$S_4$\end{tabular}}}}
+    \smash{\begin{tabular}[t]{l}$S_1$\end{tabular}}}}
 
   \put(0.315,0.06){\color[rgb]{0,0,0}\makebox(0,0)[lt]{%
     \fontsize{15pt}{15pt}\selectfont
-    \smash{\begin{tabular}[t]{l}$S_5$\end{tabular}}}}
+    \smash{\begin{tabular}[t]{l}$S_1$\end{tabular}}}}
 
   \put(0.59,0.06){\color[rgb]{0,0,0}\makebox(0,0)[lt]{%
     \fontsize{15pt}{15pt}\selectfont
-    \smash{\begin{tabular}[t]{l}$S_6$\end{tabular}}}}
+    \smash{\begin{tabular}[t]{l}$S_1$\end{tabular}}}}
 
   % Shapes afterwards: they will cover the labels
   \put(0,0){\includegraphics[width=\unitlength,page=1]{spins_Bits.pdf}}

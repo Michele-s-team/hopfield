@@ -44,34 +44,15 @@ The first optimization in the implementation of the Metropolis algorithm is the 
 \linenumbers
 This structure is very convenient to represent binary variable such as the spins of the system. The boolean representation $b^k \in \{0,1\}$ of a spin $s^k \in \{-1,+1\}$ is given by $b^k = (s^k+1)/2$. In that way, we are able to implement several replicas of the full spin system in a set of \Bits $\{S_i\}$, each encoding the replicas of the associated spin, as shown in Figure~\ref{fig:spins_Bits}.
 \nolinenumbers
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\def\svgwidth{0.7\linewidth}
+\def\svgwidth{0.6\linewidth}
 \input{pictures/spins_Bits.pdf_tex}
 \caption{Bitwise implementation of a spin system. A given replica of the entire system is obtained by selecting the corresponding replica in each spin.}
 \label{fig:spins_Bits}
 \end{figure}
 \linenumbers
 Storing all replicas in a single \Bits object allows us to manipulate and update them simultaneously using a single bitwise operator. This is an instance of SWAR (SIMD Within A Register) parallelism, where SIMD stands for Single Instruction, Multiple Data: all 64 replicas are updated by a single bitwise instruction. The restriction to $n_\text{bits} = 64$ reflects the native word size of modern 64-bit CPUs \cite{intel2023sdm}. This could in principle be extended to 512 bits using AVX-512 SIMD instructions, at the cost of introducing a new register type in the implementation.\\
-The convention used for what follows is presented in the Table \ref{tab:notation}:
-\nolinenumbers
-\begin{table}[h]
-\centering
-\begin{tabular}{ll}
-\hline
-Object & Notation \\
-\hline
-
-$n_\text{bits}$ replicas of spin i & $S_i \in \{-1,1\}^{n_\text{bits}}$ \\
-$n_\text{bits}$-bit word (\Bits) & $B_i \in \{0,1\}^{n_\text{bits}}$ \\
-Replica $k$ of spin $i$ & $s_i^{(k)} \in \{-1,+1\}$ \\
-Replica $k$ of bit $i$ & $b_i^{(k)} \in \{0,1\}$ \\
-\hline
-\end{tabular}
-\caption{Notation for the bitwise representation of spins.}
-\label{tab:notation}
-\end{table}
-\linenumbers
 
 Now that we know how to conveniently handle binary variables such as spins, we need to employ the same formalism to represent integers, such as the sum $\Delta E_k$. This is done using a \BitSet, which is a collection of \Bits. When each \Bits is associated with a power of 2, the \BitSet represent a collection of $n_\text{bits}$ unsigned integers and the \BitSet is called \UnsignedInt. We show an example of \UnsignedInt in the Figure~\ref{fig:UnsignedInt}.
 \nolinenumbers
@@ -162,11 +143,11 @@ node[midway,below=7pt] {64 replicas};
 \linenumbers
 In the same way as for \Bits, the \UnsignedInt data structure enables us to add, subtract or even multiply two sets of 64 integers with just the cost of one operation.\\
 
-
+\FloatBarrier
 \subsection{Second Optimization: Shared random numbers}
 The bitwise implementation is a structural optimization of the data representation. On top of this structural optimization can be added a physical one which consists in having all replicas share the same sequence of random numbers, fully parallelizing their evolution. This turns out to be central: random number generation is often the simulation bottleneck, as it involves costly operations such as multiplications and is called at every step of the hot loop. A schematic view of the shared random number is shown in Figure~\ref{fig:shared_rng}. Using the same random number among all evolutions raises the questions of the independence of the realizations, this question is addressed in subsection~\ref{subsec:independence}.
 \nolinenumbers
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 
 \includegraphics[width=0.5\columnwidth]{pictures/random_number.pdf}
@@ -237,7 +218,7 @@ with $h_k =  \sum_{i \in \partial k }G_{ki}S_i$ the local field and $q = \lfloor
 The bitwise implementation of the Metropolis algorithm on the Hopfield network is given in \ref{S-alg:Hopfield_bitwise_neighbors} of the Supplementary Material.
 \FloatBarrier
 \subsubsection{Reducing complexity in dense networks using overlaps}
-In the case of a fully-connected network, summing over the neighbors of $k$ amounts to sum over the entirety of the network, yielding a complexity of $\mathcal{O}(N)$ in itself. In order to reduce this complexity, one can also make use of the overlap to compute the neuron flip condition. We define the extensive overlap:
+In the case of a dense network, summing over the neighbors of $k$ amounts to sum over the entirety of the network, yielding a complexity of $\mathcal{O}(N)$ in itself. In order to reduce this complexity, one can also make use of the overlap to compute the neuron flip condition. We define the extensive overlap:
 \begin{equation}
     M^\mu= N m^\mu = \sum_{i=1}^N \xi_i^\mu S_i.
     \label{eq:extensive_overlaps}
@@ -258,10 +239,10 @@ This bound only depends on the architecture of the network, and is generally muc
    q \geq \max_r \Bigl(\sum_{i \in \partial k}\bigl|G_{ki}^{(r)}\bigr|\Bigr).
 \label{eq:escape_condition_hopfield_bitwise_tight}
 \end{equation}
-We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can thus be approximated as
+We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can be approximated as
 \begin{equation}
     P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{n_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
 \end{equation}
-where $n_k$ is the degree of spin $k$. The detailed calculations are presented in the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
+where $n_k$ is the degree of spin $k$. The detailed calculations are presented in \ref{S-sec:escape} of the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
 
 

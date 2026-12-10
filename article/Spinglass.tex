@@ -33,7 +33,7 @@ with $D_{ki}=K_{ki}\odot C_{ki}= K_{ki} \odot B_k \odot B_i =  K_{ki} \oplus B_k
 \end{equation}
 Both the bitwise and the classic implementation are thus similar to that of the Ising model, and we will not present them further here. The bitwise algorithm for the spin glass model can be found in the appendix, see \Cref{alg:SG_bitwise}.\\
 The bitwise implementation is not validated here, as the bitwise framework was already tested in the previous section, and the main interest of this model lies in bridging the complexity gap between the Ising model and the Hopfield network. We nonetheless verified that the standard and the bitwise implementations produce identical spin configurations when initialized from the same initial state and driven by the same sequence of random numbers.
-\begin{algorithm}[t]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \caption{Bitwise spin glass Metropolis}
 
@@ -94,14 +94,14 @@ The bitwise implementation is not validated here, as the bitwise framework was a
 \begin{figure}[htbp]
 \centering
 % ── Top row ───────────────────────────────────────────────────────────────
-\begin{minipage}[b]{0.49\textwidth}
+\begin{minipage}[htbp]{0.49\textwidth}
     \centering
     \includegraphics[width=\columnwidth]{speedup_curves_spinglass.pdf}
     \subcaption{Speedup factor evolution.}
     \label{fig:speedup_curve_spinglass}
 \end{minipage}
 \hfill
-\begin{minipage}[b]{0.49\textwidth}
+\begin{minipage}[htbp]{0.49\textwidth}
     \centering
     \includegraphics[width=\columnwidth]{time_normalized_spinglass.pdf}
     \subcaption{Normalized time evolution.}
@@ -111,7 +111,7 @@ The bitwise implementation is not validated here, as the bitwise framework was a
 \vspace{0.5em}
 
 % ── Bottom row ────────────────────────────────────────────────────────────
-\begin{minipage}[b]{\textwidth}
+\begin{minipage}[htbp]{\textwidth}
     \centering
     \includegraphics[width=\columnwidth]{time_total_vs_N_spinglass.pdf}
     \subcaption{Sweep time depending on the lattice size for all temperatures.}

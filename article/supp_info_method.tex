@@ -1,11 +1,30 @@
 \section{Method}
 We start by presenting the broad implementation of the Metropolis algorithm, before showing how we adapt it to each specific model.
+The convention used for what follows is presented in the Table \ref{tab:notation}:
+\nolinenumbers
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\hline
+Object & Notation \\
+\hline
+
+$n_\text{bits}$ replicas of spin i & $S_i \in \{-1,1\}^{n_\text{bits}}$ \\
+$n_\text{bits}$-bit word (\Bits) & $B_i \in \{0,1\}^{n_\text{bits}}$ \\
+Replica $k$ of spin $i$ & $s_i^{(k)} \in \{-1,+1\}$ \\
+Replica $k$ of bit $i$ & $b_i^{(k)} \in \{0,1\}$ \\
+\hline
+\end{tabular}
+\caption{Notation for the bitwise representation of spins.}
+\label{tab:notation}
+\end{table}
+\linenumbers
 
 
 \subsection{Code structure}
 We here present the structure of the code. It has been entirely written in \texttt{C++}, taking advantage of the object-oriented structure to factor out the common parts for each model while enabling them to evolve depending on their specificities. The code is designed to be both readable and efficient, with a single implementation of the Metropolis algorithm shared by the different models. Its structure is presented in \Cref{fig:architecture}. Once the dynamics is simulated, the outputs are analyzed through python scripts.
 \nolinenumbers
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 
 \includegraphics[width=\columnwidth]{architecture.pdf}

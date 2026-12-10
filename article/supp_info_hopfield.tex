@@ -81,6 +81,7 @@ and no summation over the non-neighbors is required.
 The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped:
 $\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \geq \alpha + 1/2$, with $\rho$ the density of the network.
 \subsection{Probability of the escape condition}
+\label{sec:escape}
 With $q=\lfloor \theta \rfloor$ and $\theta \sim \mathcal{E}(\beta \kappa)$, and since $\Delta_k^\text{esc}$ is an integer, the escape probability is $P(q \geq \Delta_k^\text{esc}) = P(\theta \geq \Delta_k^\text{esc}) = e^{-\beta \kappa \Delta_k^\text{esc}}$, with $\kappa = 2/N$ in the case of the Hopfield model.
 For independent random patterns, each coupling $G_{ki}=\sum_{\mu=1}^{p}\xi_k^\mu \xi_i^\mu$ is a sum of $p$ independent $\pm 1$ variables, and the couplings $G_{ki}$ of the different neighbors $i$ of $k$ are independent. The mean absolute value of such a sum is known exactly,
 \begin{equation}
@@ -340,9 +341,9 @@ In the large N limit, this condition becomes,
 \end{equation}
 with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[htbp]
 \centering
-\begin{subfigure}[t]{\columnwidth}
+\begin{subfigure}[htbp]{\columnwidth}
   \centering
   \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta0.2.pdf}
   \caption{$\beta = 0.2$}
@@ -351,7 +352,7 @@ with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
 
 \vspace{1em}
 
-\begin{subfigure}[t]{\columnwidth}
+\begin{subfigure}[htbp]{\columnwidth}
   \centering
   \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta10.pdf}
   \caption{$\beta = 10$}

@@ -7,16 +7,16 @@ Because all replicas share the same sequence of random numbers, their evolutions
 
 To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision.
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 \nolinenumbers
-\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N2500.pdf}
-\caption{Phase diagram of the Ising 2D model obtained from the $n_\text{bits}$ independent (red) and bitwise (blue) replicas (left axis). The difference (right axis) is expressed in unit of $\sigma_\text{indep}$.}
+\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N16384.pdf}
+\caption{Phase diagram of the Ising 2D model obtained from the $n_\text{bits}$ independent (red) and bitwise (blue) replicas of a system of $N=64 \cdot 64$ spins (left axis). The difference (right axis) is expressed in unit of $\sigma_\text{indep}$.}
 \label{fig:phase_diagram_ising}
 \end{figure}
 \linenumbers
 
-For the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
+In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
 \FloatBarrier
 \subsection{Performance test - Comparison of the two algorithms}
 
@@ -24,7 +24,7 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 \subsection{Performance test - Speedup}
 
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[htbp]
 \centering
 
 \includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_alpha.pdf}
@@ -35,7 +35,7 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 
 
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[htbp]
 \centering
 
 \includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_N.pdf}
@@ -45,7 +45,7 @@ For the Hopfield model, each replica stores its own set of random patterns, so t
 \linenumbers
 
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[htbp]
 \centering
 
 \includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_alpha.pdf}
@@ -112,5 +112,3 @@ Lastly, we can plot the evolution of the mean of maximum overlaps across all rep
 \end{figure}
 \linenumbers
 As expected, for the lowest values of $\alpha$, the mean maximum overlap quickly increases to $\langle m^* \rangle \approx 1$ and remains stable. The plateau value decreases as the storage load increases: it is less and less likely for the system to end up in a completely pattern-aligned configuration from a random initialization when the number of spurious states increases.
-
-\FloatBarrier

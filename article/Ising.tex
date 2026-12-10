@@ -61,7 +61,7 @@ with $C_{ki}={B_k \odot B_i}$ and $n_k$ is the number of neighbor of the spin $k
 
 The pseudocode for the bitwise implementation of the Metropolis algorithm on this Ising network is presented in the \cref{alg:ising_bitwise}.\\
 \nolinenumbers
-\begin{algorithm}[b]
+\begin{algorithm}[htbp]
 \DontPrintSemicolon
 \caption{Bitwise Ising Metropolis}
 
@@ -154,17 +154,17 @@ Its limit values are $U_L(0)=2/3$ and $U_L(T \to \infty)=0$. Most importantly, i
 Now that our algorithm has been shown to produce correct results, we wish to estimate its performance compared to the usual naive implementation. To this end, we measure the ratio of the computational time required to let the system evolve over $2^{16}$ sweeps using both the classical naive and the bitwise implementation, for various square lattice sizes and temperatures. The result of this performance test is shown in \Cref{fig:speedup_ising}.
 
 \nolinenumbers
-\begin{figure*}[t]
+\begin{figure*}[htbp]
 \centering
 % ── Top row ───────────────────────────────────────────────────────────────
-\begin{minipage}[b]{0.49\textwidth}
+\begin{minipage}[htbp]{0.49\textwidth}
 \centering
 \includegraphics[width=\linewidth]{speedup_curves_ising.pdf}
 \subcaption{Speedup factor evolution.}
 \label{fig:speedup_curve_ising}
 \end{minipage}
 \hfill
-\begin{minipage}[b]{0.49\textwidth}
+\begin{minipage}[htbp]{0.49\textwidth}
 \centering
 \includegraphics[width=\linewidth]{time_normalized_ising.pdf}
 \subcaption{Normalized time evolution.}
@@ -174,7 +174,7 @@ Now that our algorithm has been shown to produce correct results, we wish to est
 \vspace{0.5em}
 
 % ── Bottom row ────────────────────────────────────────────────────────────
-\begin{minipage}[b]{\textwidth}
+\begin{minipage}[htbp]{\textwidth}
 \centering
 \includegraphics[width=\linewidth]{time_total_vs_N_ising.pdf}
 \subcaption{Sweep time depending on the lattice size for all temperatures.}
