@@ -110,7 +110,7 @@ int main() {
     const double sweep_power = 1.5;
 
     // Number of sweeps to benchmark
-    const vector<int> N_sweeps_vals = {
+    const vector<int>  base_sweeps = {
         1 << 7,
         1 << 8,
         1 << 9,
