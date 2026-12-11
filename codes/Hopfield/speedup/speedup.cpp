@@ -99,31 +99,40 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {28};
+    vector<int>    sizes        = {16, 20, 24, 28, 32};
     vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
     vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
 
     // Number of sweeps to benchmark
     const vector<int> N_sweeps_vals = {
+        1 << 7,
+        1 << 8,
         1 << 9,
-        1 << 10,
-        1 << 11,
     };
 
-    const int    n_rep = 5;
+    const int    n_rep = 7;
 
-    const string out_path = "../../../results/Hopfield/speedup/speedup_28.csv";
+    const string out_path = "../../../results/Hopfield/speedup/speedup.csv";
 
     struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
     int run = 0;
-    for (int L : sizes)
+
+    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
+        const int    L     = *it;
+        const int    N     = L * L;
+        const double scale = std::pow(static_cast<double>(N_min) / N, 1.5);
+
         for (double alpha : alpha_vals)
             for (double T : temperatures)
                 for (double rho : rho_vals)
-                    for (int N_sweeps : N_sweeps_vals)
+                    for (int base_sw : base_sweeps) {
+                        int scaled_sw = static_cast<int>(std::round(base_sw * scale));
+                        int N_sweeps  = std::max(min_sweeps, scaled_sw);
                         jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
+                    }
+    }
 
     const int nb_runs = jobs.size();
 
