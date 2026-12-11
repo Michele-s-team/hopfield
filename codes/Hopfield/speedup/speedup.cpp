@@ -99,7 +99,7 @@ void write_stats(ostream& o, const Stats& s) {
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {20, 24};
+    vector<int>    sizes        = {28};
     vector<double> alpha_vals   = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
     vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
@@ -113,7 +113,7 @@ int main() {
 
     const int    n_rep = 5;
 
-    const string out_path = "../../../results/Hopfield/speedup/speedup_20_24.csv";
+    const string out_path = "../../../results/Hopfield/speedup/speedup_28.csv";
 
     struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
