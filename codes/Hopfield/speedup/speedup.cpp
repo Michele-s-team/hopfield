@@ -104,6 +104,11 @@ int main() {
     vector<double> temperatures = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
     vector<double> rho_vals     = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1};
 
+    const int    L_min       = sizes.front();   // 16 -> N_min = 256
+    const int    N_min       = L_min * L_min;
+    const int    min_sweeps  = 16;           
+    const double sweep_power = 1.5;
+
     // Number of sweeps to benchmark
     const vector<int> N_sweeps_vals = {
         1 << 7,
@@ -122,7 +127,7 @@ int main() {
     for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
         const int    L     = *it;
         const int    N     = L * L;
-        const double scale = std::pow(static_cast<double>(N_min) / N, 1.5);
+        const double scale = std::pow(static_cast<double>(N_min) / N, sweep_power);
 
         for (double alpha : alpha_vals)
             for (double T : temperatures)
