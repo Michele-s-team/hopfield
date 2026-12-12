@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
 
     cout << "Run " << k + 1 << "/" << R << "  N=" << N_spins
          << "  " << nb_jobs << " temperatures"
-         << "  nobits=" << (RUN_NOBITS ? "on" : "off") << "\n" << endl;
+         << "  nobits=" << (RUN_NOBITS ? "on" : "off") << endl;
 
     // ── Loop over the temperatures ────────────────
     auto t_all = chrono::steady_clock::now();
@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
              << "  ETA~" << fmt_time(eta) << endl;
     }
 
-    cout << "\nRun " << k + 1 << " done, "
+    cout << "Run " << k + 1 << " done, "
          << fmt_time(chrono::duration<double>(chrono::steady_clock::now() - t_all).count())
          << endl;
 
