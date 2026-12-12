@@ -156,15 +156,31 @@ void run_job(const Job& job, int N_spins, int R, bool RUN_NOBITS,
 //   ./ising_runs <job_id> -> run only this job (one process per job)
 // =============================================================================
 
+// =============================================================================
+// Main
+//   ./indep <k>   -> run number k (0..R-1): all temperatures, one after the other
+//   Used with a Slurm job array: k = SLURM_ARRAY_TASK_ID
+// =============================================================================
+
 int main(int argc, char** argv) {
 
     // ── Realization parameters ────────────────────
-    const int  R          = 50;      // number of independent runs per temperature
+    const int  R          = 50;      // number of independent runs (= size of the job array)
     const bool RUN_NOBITS = true;    // false: bitwise only
     const bool TALK       = false;   // verbosity of runSweeps
     const unsigned long seed_offset = 0;   // change to get a completely new set of runs
 
     const int N_spins = 10*10;       // 128*128 for production
+
+    if (argc < 2) {
+        cerr << "usage: " << argv[0] << " <run k, 0.." << R - 1 << ">" << endl;
+        return 1;
+    }
+    const int k = atoi(argv[1]);
+    if (k < 0 || k >= R) {
+        cerr << "run index out of range (0.." << R - 1 << ")" << endl;
+        return 1;
+    }
 
     // ── Temperature range (same as base code) ─────
 
@@ -192,10 +208,11 @@ int main(int argc, char** argv) {
         temperatures.push_back(T);
     }
 
-    // ── Build the job list (T, run) ───────────────
+    // ── Build the list of temperatures for this run ──
     // Adaptive N_sweeps computed exactly as in the base code
 
     vector<Job> jobs;
+    double total_work = 0;
 
     for (int i = 0; i < (int)temperatures.size(); ++i) {
 
@@ -228,53 +245,47 @@ int main(int argc, char** argv) {
 
         const int N_sweeps = 1 << (exp_sweeps + 1);
 
-        for (int k = 0; k < R; ++k)
-            jobs.push_back({iT, T, k, exp_sweeps, N_sweeps});
+        jobs.push_back({iT, T, k, exp_sweeps, N_sweeps});
+        total_work += N_sweeps;
     }
-
-    // Longest jobs first (deterministic, identical in every process)
-    stable_sort(jobs.begin(), jobs.end(),
-                [](const Job& a, const Job& b) { return a.N_sweeps > b.N_sweeps; });
 
     const int nb_jobs = (int)jobs.size();
 
-    // ── Command line ──────────────────────────────
-    if (argc > 1 && string(argv[1]) == "count") {
-        cout << nb_jobs << endl;
-        return 0;
-    }
+    cout << "Run " << k + 1 << "/" << R << "  N=" << N_spins
+         << "  " << nb_jobs << " temperatures"
+         << "  nobits=" << (RUN_NOBITS ? "on" : "off") << "\n" << endl;
 
-    int first = 0, last = nb_jobs;
-    if (argc > 1) {
-        first = atoi(argv[1]);
-        if (first < 0 || first >= nb_jobs) {
-            cerr << "job_id out of range (0.." << nb_jobs - 1 << ")" << endl;
-            return 1;
-        }
-        last = first + 1;
-    }
+    // ── Loop over the temperatures ────────────────
+    auto t_all = chrono::steady_clock::now();
+    double done_work = 0;
 
-    // ── Run the selected job(s) ───────────────────
-    for (int job_id = first; job_id < last; ++job_id) {
+    for (int j = 0; j < nb_jobs; ++j) {
 
-        const Job& job = jobs[job_id];
+        const Job& job = jobs[j];
         auto t0 = chrono::steady_clock::now();
-
-        cout << "[start " << job_id + 1 << "/" << nb_jobs << "]"
-             << "  N=" << N_spins
-             << "  T=" << fixed << setprecision(4) << job.T
-             << "  run " << job.k + 1 << "/" << R
-             << "  N_sweeps=2^" << job.exp_sweeps + 1 << endl;
 
         run_job(job, N_spins, R, RUN_NOBITS, seed_offset, TALK);
 
-        double dt = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+        done_work += job.N_sweeps;
 
-        cout << "[done  " << job_id + 1 << "/" << nb_jobs << "]"
+        const double now = chrono::duration<double>(chrono::steady_clock::now() - t_all).count();
+        const double dt  = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+        const double frac = done_work / total_work;
+        const double eta  = now * (1.0 - frac) / frac;
+
+        cout << "[run " << k + 1 << "/" << R << "]"
+             << "  T " << j + 1 << "/" << nb_jobs
              << "  T=" << fixed << setprecision(4) << job.T
-             << "  run " << job.k + 1 << "/" << R
-             << "  job=" << fmt_time(dt) << endl;
+             << "  N_sweeps=2^" << job.exp_sweeps + 1
+             << "  job=" << fmt_time(dt)
+             << "  progress=" << setprecision(1) << 100.0 * frac << "%"
+             << "  elapsed=" << fmt_time(now)
+             << "  ETA~" << fmt_time(eta) << endl;
     }
+
+    cout << "\nRun " << k + 1 << " done, "
+         << fmt_time(chrono::duration<double>(chrono::steady_clock::now() - t_all).count())
+         << endl;
 
     return 0;
 }
