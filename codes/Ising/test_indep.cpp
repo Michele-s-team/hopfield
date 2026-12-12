@@ -37,13 +37,13 @@ void make_dir(const string& path) {
     while (getline(ss, part, '/')) {
         if (part.empty()) continue;
         current += part + "/";
-        mkdir(current.c_str(), 0755);   // ignore l'erreur "existe déjà"
+        mkdir(current.c_str(), 0755);   // ignore "already exists" error
     }
 }
 
 // =============================================================================
-// Graine déterministe par (iT, run, flux) : indépendante du thread,
-// donc résultats reproductibles quel que soit le nombre de threads
+// Deterministic seed from (iT, run, stream): independent of the thread,
+// so results are reproducible whatever the number of threads
 // =============================================================================
 
 static unsigned long mix_seed(unsigned long a, unsigned long b, unsigned long c) {
@@ -56,18 +56,29 @@ static unsigned long mix_seed(unsigned long a, unsigned long b, unsigned long c)
     return x;
 }
 
+// Format seconds as "1h02m03s" / "2m03s" / "12s"
+static string fmt_time(double s) {
+    long t = (long)round(s);
+    ostringstream o;
+    if (t >= 3600)      o << t / 3600 << "h" << setw(2) << setfill('0') << (t % 3600) / 60
+                          << "m" << setw(2) << t % 60 << "s";
+    else if (t >= 60)   o << t / 60 << "m" << setw(2) << setfill('0') << t % 60 << "s";
+    else                o << t << "s";
+    return o.str();
+}
+
 // =============================================================================
 // Main
 // =============================================================================
 
 int main() {
 
-    // ── Paramètres des réalisations ───────────────
-    const int  R          = 50;      // nombre de runs par température
-    const bool RUN_NOBITS = true;    // false pour ne faire tourner que bitwise
-    const unsigned long seed_offset = 0;
+    // ── Realization parameters ────────────────────
+    const int  R          = 50;      // number of independent runs per temperature
+    const bool RUN_NOBITS = true;    // false: bitwise only
+    const unsigned long seed_offset = 0;   // change to get a completely new set of runs
 
-    // ── Temperature range (identique au code de base) ──
+    // ── Temperature range (same as base code) ─────
 
     vector<double> temperatures;
 
@@ -93,15 +104,15 @@ int main() {
         temperatures.push_back(T);
     }
 
+    cout << "Temperatures: ";
     for (double T : temperatures)
         cout << T << "  ";
-
     cout << "\n";
 
 
     // ── Lattice sizes ─────────────────────────────
 
-    vector<int> N_vals = {10*10};
+    vector<int> N_vals = {128*128};
 
     for (int N_spins : N_vals) {
 
@@ -109,12 +120,13 @@ int main() {
 
         cout << "\n##############################################\n";
         cout << "N = " << N_spins << "  R = " << R
-             << "  threads = " << omp_get_max_threads() << "\n";
+             << "  threads = " << omp_get_max_threads()
+             << "  nobits = " << (RUN_NOBITS ? "on" : "off") << "\n";
         cout << "##############################################\n";
 
 
-        // ── Liste des jobs (T, run) ───────────────
-        // N_sweeps adaptatif calculé exactement comme dans le code de base
+        // ── Build the job list (T, run) ───────────
+        // Adaptive N_sweeps computed exactly as in the base code
 
         struct Job { int iT; double T; int k; int exp_sweeps; int N_sweeps; };
         vector<Job> jobs;
@@ -154,14 +166,23 @@ int main() {
                 jobs.push_back({iT, T, k, exp_sweeps, N_sweeps});
         }
 
-        // Les jobs les plus longs d'abord : meilleur équilibrage avec schedule(dynamic)
+        // Longest jobs first: better load balancing with schedule(dynamic)
         stable_sort(jobs.begin(), jobs.end(),
                     [](const Job& a, const Job& b) { return a.N_sweeps > b.N_sweeps; });
 
         const int nb_jobs = (int)jobs.size();
+
+        // Total work in sweeps, used for a progress/ETA estimate that
+        // accounts for jobs having different lengths
+        double total_work = 0;
+        for (const Job& j : jobs) total_work += j.N_sweeps;
+        double done_work = 0;
         int n_done = 0;
 
-        // ── Boucle parallèle sur les (T, run) ─────
+        cout << "Total jobs: " << nb_jobs << "\n" << endl;
+
+
+        // ── Parallel loop over (T, run) ───────────
 
         #pragma omp parallel for schedule(dynamic)
         for (int job_id = 0; job_id < nb_jobs; ++job_id) {
@@ -170,7 +191,17 @@ int main() {
             const double T = job.T;
             const double betaJ = 1.0 / T;
 
-            // RNG propres au job
+            const double t_job_start = omp_get_wtime();
+
+            #pragma omp critical(print_info)
+            {
+                cout << "[start] T=" << fixed << setprecision(4) << T
+                     << "  run " << job.k + 1 << "/" << R
+                     << "  N_sweeps=2^" << job.exp_sweeps + 1
+                     << "  thread=" << omp_get_thread_num() << endl;
+            }
+
+            // Per-job RNGs
             gsl_rng* ran_init   = gsl_rng_alloc(gsl_rng_gfsr4);
             gsl_rng* ran_bits   = gsl_rng_alloc(gsl_rng_gfsr4);
             gsl_rng* ran_nobits = gsl_rng_alloc(gsl_rng_gfsr4);
@@ -179,7 +210,7 @@ int main() {
             gsl_rng_set(ran_bits,   mix_seed(job.iT, job.k + seed_offset, 2));
             gsl_rng_set(ran_nobits, mix_seed(job.iT, job.k + seed_offset, 3));
 
-            // Modèles propres au job
+            // Per-job models
             IsingBits   bits(N_spins, 1, job.N_sweeps);
             IsingNoBits nobits(N_spins, 1, job.N_sweeps);
 
@@ -191,7 +222,7 @@ int main() {
             bits.setNSweeps(job.N_sweeps);
             nobits.setNSweeps(job.N_sweeps);
 
-            // Nouvelles conditions initiales
+            // Fresh initial conditions for this (T, run)
             bits.initSpinsBits(ran_init);
             bits.toCanonical();
             auto config_init = bits.getSpinsConfig();
@@ -199,7 +230,7 @@ int main() {
             if (RUN_NOBITS)
                 nobits.initSpinsFromConfig(config_init);
 
-            // Dossiers : Ising/{bits,nobits}/N/T/run_k  (distincts par job)
+            // Output folders: Ising/{bits,nobits}/N/T/run_k (distinct per job)
             const string root = "../../results/Ising";
 
             ostringstream tag;
@@ -210,10 +241,10 @@ int main() {
             const string folder_bits   = root + "/bits/"   + tag.str();
             const string folder_nobits = root + "/nobits/" + tag.str();
 
+            // Bits
             make_dir(folder_bits);
             bits.SetBaseFolder(folder_bits.c_str());
 
-            // Bits
             bits.OpenSpinFiles();
             bits.runSweeps(ran_bits, /*save=*/true, 0.005,
                            /*burn_in=*/job.N_sweeps/2, /*talk=*/false);
@@ -236,14 +267,26 @@ int main() {
             gsl_rng_free(ran_bits);
             gsl_rng_free(ran_nobits);
 
+            const double t_job = omp_get_wtime() - t_job_start;
+
             #pragma omp critical(print_info)
             {
                 ++n_done;
-                cout << "[" << n_done << "/" << nb_jobs << "]"
+                done_work += job.N_sweeps;
+
+                const double elapsed =
+                    chrono::duration<double>(chrono::steady_clock::now() - start).count();
+                const double frac = done_work / total_work;
+                const double eta  = elapsed * (1.0 - frac) / frac;
+
+                cout << "[done " << n_done << "/" << nb_jobs << "]"
                      << "  T=" << fixed << setprecision(4) << T
-                     << "  N_sweeps=2^" << job.exp_sweeps
                      << "  run " << job.k + 1 << "/" << R
-                     << "  thread=" << omp_get_thread_num() << endl;
+                     << "  job=" << fmt_time(t_job)
+                     << "  progress=" << setprecision(1) << 100.0 * frac << "%"
+                     << "  elapsed=" << fmt_time(elapsed)
+                     << "  ETA~" << fmt_time(eta)
+                     << endl;
             }
         }
 
@@ -254,7 +297,7 @@ int main() {
             chrono::duration<double>(end - start).count();
 
         cout << "\nN = " << N_spins
-             << " done, " << elapsed << " s\n";
+             << " done, " << fmt_time(elapsed) << " (" << elapsed << " s)\n";
     }
 
     return 0;
