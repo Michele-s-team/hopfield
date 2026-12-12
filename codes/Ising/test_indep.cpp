@@ -95,11 +95,12 @@ void run_job(const Job& job, int N_spins, int R, bool RUN_NOBITS,
 
     // ── Initialize identical spin configurations ──
     bits.initSpinsBits(ran_init);
-    bits.toCanonical();
 
-    auto config_init = bits.getSpinsConfig();
-
-    nobits.initSpinsFromConfig(config_init);
+    if (RUN_NOBITS) {
+        bits.toCanonical();
+        auto config_init = bits.getSpinsConfig();
+        nobits.initSpinsFromConfig(config_init);
+    }
 
     // ── Same call order as the base code ──────────
     bits.setBeta(betaJ);
