@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
     const bool TALK       = false;   // verbosity of runSweeps
     const unsigned long seed_offset = 0;   // change to get a completely new set of runs
 
-    const int N_spins = 10*10;       // 128*128 for production
+    const int N_spins = 32*32;       // 128*128 for production
 
     if (argc < 2) {
         cerr << "usage: " << argv[0] << " <run k, 0.." << R - 1 << ">" << endl;
