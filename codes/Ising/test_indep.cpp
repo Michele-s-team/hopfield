@@ -107,7 +107,7 @@ void run_job(const Job& job, int N_spins, int R, bool RUN_NOBITS,
     nobits.setBeta(betaJ);
 
     // Output directories : Ising/{bits,nobits}/N/T/run_k
-    const string root = "../../results/Ising";
+    const string root = "../../results/Ising/indep";
 
     ostringstream tag;
     tag << "N" << N_spins
@@ -189,9 +189,9 @@ int main(int argc, char** argv) {
     const double Tc = 2.0 / log(1.0 + sqrt(2.0));
     const double T_min = 1;
     const double T_max = 3;
-    const int n_T = 37;
+    const int n_T = 35;
 
-    const double alpha = 2;
+    const double alpha = 1.5;
 
     for (int i = 0; i < n_T; ++i) {
 

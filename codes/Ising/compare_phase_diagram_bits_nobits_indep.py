@@ -43,7 +43,7 @@ STYLE = {
 # CONFIG
 # ============================================================
 
-ROOT = Path("../../results/Ising")
+ROOT = Path("../../results/Ising/indep")
 
 N_SELECTION = 64*64  # None -> first N found
 
@@ -124,36 +124,44 @@ def onsager(T):
 def make_figure(data, N, output_dir):
     fig, ax = plt.subplots(figsize=(3.4, 2.8))
 
+    xmin, xmax = 1.65, 2.825
+    ymin, ymax = -0.05, 1.05
+
     T_th = np.linspace(0.5, 3.5, 1000)
     ax.plot(T_th, onsager(T_th), color="0.3", lw=1.0, zorder=1)
 
+    filtered = {}
     for key in ("bits", "nobits"):
         T, y, e = data[key]
+        mask = (T >= xmin) & (T <= xmax) & (y >= ymin) & (y <= ymax)
+        Tf, yf, ef = T[mask], y[mask], e[mask]
+        filtered[key] = (Tf, yf, ef)
+
         _, c, mk = STYLE[key]
 
-        ax.plot(T, y, color=c, lw=1.2, zorder=2)
+        ax.plot(Tf, yf, color=c, lw=1.2, zorder=2)
 
         # Only show error bars for independent replicas (NoBits).
         if key == "bits":
-            ax.plot(T, y, linestyle="none", marker=mk, color=c,
+            ax.plot(Tf, yf, linestyle="none", marker=mk, color=c,
                     markersize=MS, markerfacecolor="none",
                     markeredgewidth=1.0, zorder=4)
 
         elif key == "nobits":
-            ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
+            ax.errorbar(Tf, yf, yerr=ef, fmt=mk, color=c, ms=MS, lw=0,
                         elinewidth=EW, capsize=CS, capthick=EW,
                         fillstyle="none", markeredgewidth=1.0, zorder=4)
 
     ax.axvline(Tc, color="0.4", lw=0.8, ls="--", zorder=0)
     ax.set_xlabel(r"$T/J$")
     ax.set_ylabel(r"$\sqrt{\langle m^2\rangle}$")
-    ax.set_ylim(-0.05, 1.05)
-    ax.set_xlim(0.9, 3.1)
+    ax.set_ylim(ymin, ymax)
+    ax.set_xlim(xmin, xmax)
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
 
     # --- Difference bitwise - independent (right axis) ---
-    Tb, yb, eb = data["bits"]
-    Ti, yi, ei = data["nobits"]
+    Tb, yb, eb = filtered["bits"]
+    Ti, yi, ei = filtered["nobits"]
 
     common, ib, ii = np.intersect1d(
         np.round(Tb, 5), np.round(Ti, 5),
@@ -201,7 +209,7 @@ def make_figure(data, N, output_dir):
                       fillstyle="none", ms=MS, label=STYLE[k][0])
                for k in ("bits", "nobits")]
     handles.append(Line2D([], [], color="0.3", lw=1.0, label="Onsager"))
-    handles.append(Line2D([], [], color="k", marker="d", ls="-",
+    handles.append(Line2D([], [], color="k", marker="^", ls="-",
                           fillstyle="none", ms=MS * 0.8,
                           label=r"$\Delta\sqrt{\langle m^2\rangle}/\sigma_{\Delta}$"))
     handles.append(Patch(facecolor="0.6", alpha=0.25, edgecolor="0.6",
