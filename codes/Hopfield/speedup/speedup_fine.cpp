@@ -19,8 +19,8 @@
 // method of a given cell runs in the same job, on the same graph, patterns,
 // initial states and evolution seeds, in series (as in speedup.cpp).
 //
-// A single N_sweeps is used: t0 is known from the preliminary run, so
-//   t1 = (t_median - t0) / N_sweeps.
+// A single job.N_sweeps is used: t0 is known from the preliminary run, so
+//   t1 = (t_median - t0) / job.N_sweeps.
 
 #include <iostream>
 #include <iomanip>
@@ -415,7 +415,7 @@ int main() {
     const string out_path = res_dir + "speedup_fine.csv";
 
     // Fine grid
-    vector<int>    sizes        = {16};
+    vector<int>    sizes        = {16, 20, 24, 28, 32};
     vector<double> alpha_vals   = make_grid(0.05,  0.8, 0.05);
     vector<double> rho_vals     = make_grid(0.05,  1.0, 0.05);
     vector<double> temperatures = make_grid(0.05,  1.0, 0.05);
@@ -424,13 +424,19 @@ int main() {
     //   *_exact : beta present in the preliminary run (or nearest, out of range)
     //   *_mean  : beta absent, boundary = mean of the two surrounding betas
     const int near_rho_exact   = 2;
-    const int near_alpha_exact = 2;
-    const int near_rho_mean    = 3;
-    const int near_alpha_mean  = 3;
+    const int near_alpha_exact = 4;
+    const int near_rho_mean    = 4;
+    const int near_alpha_mean  = 8;
 
     // A single number of sweeps (t0 known from the preliminary run)
-    const int N_sweeps = 1 << 11;
-    const int n_rep    = 5;
+    const int    L_min       = sizes.front();   // 16 -> N_min = 256
+    const int    N_min       = L_min * L_min;
+    const int    min_sweeps  = 16;           
+    const double sweep_power = 1.5;
+
+    // Number of sweeps to benchmark
+    const int base_sweeps = 1 <<10;
+    const int    n_rep = 9;
 
     // Single-regime betas: thresholds on the extrapolated overlaps fraction
     const bool   infer_single = true;
@@ -462,58 +468,72 @@ int main() {
     }
 
     // ── Plan ──────────────────────────────────────────────────────────────────
+   // Requiert <algorithm>, <cmath>, et : N_min-compatible base_sweeps, sweep_power, min_sweeps
     struct Job {
-        int L; double alpha, temperature, rho; int run;
+        int L; double alpha, temperature, rho; int run; int N_sweeps;
         // per method
         bool do_nb[NK], do_ov[NK], near[NK]; int side[NK]; const char* source[NK];
         double t0_nb[NK], t0_ov[NK];
     };
+    // Frontières d'un couple (L, T) sur la grille (rho, alpha)
+    struct Plan {
+        double T;
+        vector<vector<int>>  side[NK];
+        vector<vector<char>> near[NK];
+        const char*          source[NK] = {"", "", ""};
+    };
+
     vector<Job> jobs;
     int run = 0;
     long n_both[NK] = {0}, n_nb_only[NK] = {0}, n_ov_only[NK] = {0};
     const int nr = int(rho_vals.size()), na = int(alpha_vals.size());
 
-    for (int L : sizes) {
-        const int N = L * L;
+    // sizes est supposé trié par ordre croissant : les plus gros jobs passent en premier
+    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
+        const int    L     = *it;
+        const int    N     = L * L;
+        const double scale = std::pow(static_cast<double>(N_min) / N, sweep_power);
+
         for (int k = 0; k < NK; ++k)
             if (use_kind[k] && (!boundaries[k].count(N) || !init[k].count(N))) {
                 cerr << "Error [" << kind_name[k] << "]: N=" << N << " missing from the preliminary files\n";
                 return 1;
             }
 
+        // 1) un plan par température
+        vector<Plan> plans;
+        plans.reserve(temperatures.size());
+
         for (double T : temperatures) {
             const double beta = 1.0 / T;
-
-            // side / near grids and source, per method
-            vector<vector<int>>  side[NK];
-            vector<vector<char>> near[NK];
-            const char*          source[NK] = {"", "", ""};
+            Plan pl;
+            pl.T = T;
 
             for (int k = 0; k < NK; ++k) {
-                side[k].assign(nr, vector<int>(na, 0));
-                near[k].assign(nr, vector<char>(na, 0));
+                pl.side[k].assign(nr, vector<int>(na, 0));
+                pl.near[k].assign(nr, vector<char>(na, 0));
                 if (!use_kind[k]) continue;
 
                 const BetaPlan P = plan_for_beta(boundaries[k].at(N), beta);
-                source[k] = P.source;
+                pl.source[k] = P.source;
                 const bool is_mean    = (P.beta_lo != P.beta_hi);
                 const int  near_rho   = is_mean ? near_rho_mean   : near_rho_exact;
                 const int  near_alpha = is_mean ? near_alpha_mean : near_alpha_exact;
 
                 for (int i = 0; i < nr; ++i)
                     for (int j = 0; j < na; ++j)
-                        side[k][i][j] = side_planned(P, rho_vals[i], alpha_vals[j]);
+                        pl.side[k][i][j] = side_planned(P, rho_vals[i], alpha_vals[j]);
 
                 for (int i = 0; i < nr; ++i)
                     for (int j = 0; j < na; ++j) {
-                        bool nr_ = (side[k][i][j] == 0);
+                        bool nr_ = (pl.side[k][i][j] == 0);
                         for (int di = -near_rho; di <= near_rho && !nr_; ++di)
                             for (int dj = -near_alpha; dj <= near_alpha && !nr_; ++dj) {
                                 const int ii = i + di, jj = j + dj;
-                                if (ii >= 0 && ii < nr && jj >= 0 && jj < na && side[k][ii][jj] != side[k][i][j])
+                                if (ii >= 0 && ii < nr && jj >= 0 && jj < na && pl.side[k][ii][jj] != pl.side[k][i][j])
                                     nr_ = true;
                             }
-                        near[k][i][j] = nr_;
+                        pl.near[k][i][j] = nr_;
                     }
 
                 if (print_maps) {
@@ -525,22 +545,29 @@ int main() {
                     for (int j = na - 1; j >= 0; --j) {
                         cout << "  " << setw(6) << alpha_vals[j] << " ";
                         for (int i = 0; i < nr; ++i)
-                            cout << (near[k][i][j] ? 'B' : (side[k][i][j] > 0 ? 'o' : 'n'));
+                            cout << (pl.near[k][i][j] ? 'B' : (pl.side[k][i][j] > 0 ? 'o' : 'n'));
                         cout << "\n";
                     }
                 }
             }
+            plans.push_back(std::move(pl));
+        }
 
-            // one job per cell, holding the plan of every method
-            for (int i = 0; i < nr; ++i)
-                for (int j = 0; j < na; ++j) {
+        // 2) jobs : alpha -> T -> rho -> sweeps
+        for (int j = 0; j < na; ++j){
+            for (const Plan& pl : plans){
+                for (int i = 0; i < nr; ++i){
+                    const int scaled_sw = static_cast<int>(std::round(base_sweeps * scale));
+
                     Job job;
-                    job.L = L; job.alpha = alpha_vals[j]; job.temperature = T; job.rho = rho_vals[i];
+                    job.L = L; job.alpha = alpha_vals[j]; job.temperature = pl.T; job.rho = rho_vals[i];
                     job.run = ++run;
+                    job.N_sweeps = std::max(min_sweeps, scaled_sw);
+
                     for (int k = 0; k < NK; ++k) {
-                        job.near[k]   = near[k][i][j];
-                        job.side[k]   = side[k][i][j];
-                        job.source[k] = source[k];
+                        job.near[k]   = pl.near[k][i][j];
+                        job.side[k]   = pl.side[k][i][j];
+                        job.source[k] = pl.source[k];
                         job.do_nb[k]  = use_kind[k] && (job.near[k] || job.side[k] < 0);
                         job.do_ov[k]  = use_kind[k] && (job.near[k] || job.side[k] > 0);
                         job.t0_nb[k]  = use_kind[k] ? interp_t0(init[k].at(N), init[k].at(N).t0_nb, job.rho, job.alpha) : NaN;
@@ -551,9 +578,10 @@ int main() {
                         else                              ++n_ov_only[k];
                     }
                     jobs.push_back(job);
-                }
-        }
-    }
+                }   
+            }   
+        }       
+    }          
 
     const int nb_runs = int(jobs.size());
     long meas_tot = 0, meas_max = 0;
@@ -578,7 +606,7 @@ int main() {
     // ── Output: same 6 time columns as speedup.cpp + plan / t0 / t1 per method ─
     ofstream out(out_path);
     if (!out) { cerr << "cannot write " << out_path << "\n"; return 1; }
-    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
+    out << "N,rho,alpha,P,beta,k_eff,job.N_sweeps,n_rep";
     for (int k = 0; k < NK; ++k)
         for (const char* m : {"neighbors", "overlaps"})
             for (const char* s : {"mean", "min", "max", "median"})
@@ -610,7 +638,7 @@ int main() {
         gsl_rng* ran = gsl_rng_alloc(gsl_rng_gfsr4);
 
         // ── Models (bits_nb always: it builds graph, patterns, initial states) ─
-        HopfieldBits bits_nb(N, beta, N_sweeps, P);
+        HopfieldBits bits_nb(N, beta, job.N_sweeps, P);
         unique_ptr<HopfieldBits>   bits_ov;
         unique_ptr<HopfieldNoBits> classic;    // used for indep AND shared RNG
         const bool need_classic = job.do_nb[K_INDEP] || job.do_ov[K_INDEP] ||
@@ -622,11 +650,11 @@ int main() {
         gsl_rng_set(ran, seed_graph(job.run));
         bits_nb.initNetwork_RegularRandom(rho, ran);
         if (job.do_ov[K_BITS]) {
-            bits_ov.reset(new HopfieldBits(N, beta, N_sweeps, P));
+            bits_ov.reset(new HopfieldBits(N, beta, job.N_sweeps, P));
             copy_graph(bits_nb, *bits_ov);
         }
         if (need_classic) {
-            classic.reset(new HopfieldNoBits(N, beta, N_sweeps, P));
+            classic.reset(new HopfieldNoBits(N, beta, job.N_sweeps, P));
             copy_graph(bits_nb, *classic);
         }
         const int k_eff = bits_nb.getDegrees()[0];
@@ -721,8 +749,8 @@ int main() {
         const char* winner[NK];
         const char* predicted[NK];
         for (int k = 0; k < NK; ++k) {
-            t1[k][0] = (s[k][0].median - job.t0_nb[k]) / N_sweeps;
-            t1[k][1] = (s[k][1].median - job.t0_ov[k]) / N_sweeps;
+            t1[k][0] = (s[k][0].median - job.t0_nb[k]) / job.N_sweeps;
+            t1[k][1] = (s[k][1].median - job.t0_ov[k]) / job.N_sweeps;
             predicted[k] = !use_kind[k] ? "" : job.side[k] > 0 ? "overlaps" : (job.side[k] < 0 ? "neighbors" : "unknown");
             if (!use_kind[k])                     winner[k] = "";
             else if (job.do_nb[k] && job.do_ov[k]) {
@@ -734,7 +762,7 @@ int main() {
         #pragma omp critical(write_csv)
         {
             out << N << "," << rho << "," << job.alpha << "," << P << "," << beta << ","
-                << k_eff << "," << N_sweeps << "," << n_rep;
+                << k_eff << "," << job.N_sweeps << "," << n_rep;
             for (int k = 0; k < NK; ++k)
                 for (int o = 0; o < 2; ++o) { out << ","; write_stats(out, s[k][o]); }
             for (int k = 0; k < NK; ++k)
