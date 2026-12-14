@@ -43,9 +43,9 @@ STYLE = {
 # CONFIG
 # ============================================================
 
-ROOT = Path("../../results/Ising/indep")
+ROOT = Path("../../results/Ising")
 
-N_SELECTION = 100  # None -> first N found
+N_SELECTION = 64*64  # None -> first N found
 
 Tc = 2.0 / np.log(1.0 + np.sqrt(2.0))
 
