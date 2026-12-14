@@ -155,6 +155,8 @@ def boundary_table(fits, lam, min_cells):
                 "acc", "acc_weighted", "n_overlaps_wins", "n_neighbors_wins"]
         row.update({k: np.nan for k in keys})
         if len(g) >= min_cells:
+            npos = int((g["t1_nb"] >= g["t1_ov"]).sum())
+            row.update(n_overlaps_wins=npos, n_neighbors_wins=len(g) - npos)
             res = fit_line(g["rho"].to_numpy(float), g["alpha"].to_numpy(float),
                            (g["t1_nb"] / g["t1_ov"]).to_numpy(float), lam)
             if res is None:
