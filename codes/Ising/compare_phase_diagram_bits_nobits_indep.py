@@ -124,7 +124,7 @@ def onsager(T):
 def make_figure(data, N, output_dir):
     fig, ax = plt.subplots(figsize=(3.4, 2.8))
 
-    xmin, xmax = 1.65, 2.825
+    xmin, xmax = 1.65, 2.8
     ymin, ymax = -0.05, 1.05
 
     T_th = np.linspace(0.5, 3.5, 1000)
