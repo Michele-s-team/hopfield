@@ -443,7 +443,7 @@ int main() {
     const double infer_f_lo   = 0.25;   // <= : neighbors everywhere
     const double infer_f_hi   = 0.75;   // >= : overlaps everywhere
 
-    const bool print_maps = false;    // map of the plan per (method, N, beta)
+    const bool print_maps = true;    // map of the plan per (method, N, beta)
     const bool dry_run    = false;   // true: print the plan only, run nothing
 
     sort(alpha_vals.begin(), alpha_vals.end());
