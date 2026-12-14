@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.ticker import AutoMinorLocator
 
 mpl.rcParams.update({
@@ -121,49 +122,74 @@ def onsager(T):
 # ============================================================
 
 def make_figure(data, N, output_dir):
-
-    # ========================================================
-    # FIGURE 1: PHASE DIAGRAM
-    # ========================================================
-
     fig, ax = plt.subplots(figsize=(3.4, 2.8))
 
     T_th = np.linspace(0.5, 3.5, 1000)
-
-    ax.plot(
-        T_th, onsager(T_th),
-        color="0.3", lw=1.0, zorder=1
-    )
+    ax.plot(T_th, onsager(T_th), color="0.3", lw=1.0, zorder=1)
 
     for key in ("bits", "nobits"):
-
         T, y, e = data[key]
         _, c, mk = STYLE[key]
 
         ax.plot(T, y, color=c, lw=1.2, zorder=2)
 
-        ax.plot(
-            T, y,
-            linestyle="none",
-            marker=mk,
-            color=c,
-            markersize=MS,
-            markerfacecolor="none",
-            markeredgewidth=1.0,
-            zorder=4
-        )
+        # Only show error bars for independent replicas (NoBits).
+        if key == "bits":
+            ax.plot(T, y, linestyle="none", marker=mk, color=c,
+                    markersize=MS, markerfacecolor="none",
+                    markeredgewidth=1.0, zorder=4)
+
+        elif key == "nobits":
+            ax.errorbar(T, y, yerr=e, fmt=mk, color=c, ms=MS, lw=0,
+                        elinewidth=EW, capsize=CS, capthick=EW,
+                        fillstyle="none", markeredgewidth=1.0, zorder=4)
 
     ax.axvline(Tc, color="0.4", lw=0.8, ls="--", zorder=0)
-
     ax.set_xlabel(r"$T/J$")
     ax.set_ylabel(r"$\sqrt{\langle m^2\rangle}$")
-
     ax.set_ylim(-0.05, 1.05)
     ax.set_xlim(0.9, 3.1)
-
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
 
-    # Top axis: Tc
+    # --- Difference bitwise - independent (right axis) ---
+    Tb, yb, eb = data["bits"]
+    Ti, yi, ei = data["nobits"]
+
+    common, ib, ii = np.intersect1d(
+        np.round(Tb, 5), np.round(Ti, 5),
+        return_indices=True
+    )
+
+    diff  = yb[ib] - yi[ii]
+    sigma = np.sqrt(eb[ib]**2 + ei[ii]**2)
+
+    # différence exprimée en unités de sigma_delta (NaN si sigma = 0)
+    z = np.where(sigma > 0, diff / np.where(sigma > 0, sigma, 1.0), np.nan)
+
+    ax2 = ax.twinx()
+    ax2.plot(common, z, color="#333333", lw=0.9, zorder=1)
+    ax2.plot(common, z, linestyle="none", marker="^", color="#333333",
+             markersize=MS * 0.8, markerfacecolor="none",
+             markeredgewidth=0.9, zorder=2)
+
+    ax2.fill_between(common, -1, 1,
+                     color="0.6", alpha=0.25, lw=0, zorder=0)
+
+    ax2.axhline(0.0, color="#444444", lw=0.6, ls=":", zorder=0)
+
+    ax2.set_ylabel(r"$\Delta\sqrt{\langle m^2\rangle}/\sigma_{\Delta}$",
+                   color="#333333")
+    ax2.tick_params(axis="y", colors="k", direction="in")
+    ax2.yaxis.set_minor_locator(ticker.NullLocator())
+
+    zmax = np.nanmax(np.abs(z)) if np.any(np.isfinite(z)) else 3.0
+    lim = max(1.2 * zmax, 3.0)          # au moins ±3 sigma visibles
+    ax2.set_ylim(-lim, lim)
+
+    ax.set_zorder(ax2.get_zorder() + 1)
+    ax.patch.set_visible(False)
+
+    # --- axe du haut : Tc ---
     top = ax.twiny()
     top.set_xlim(ax.get_xlim())
     top.set_xticks([Tc])
@@ -171,126 +197,28 @@ def make_figure(data, N, output_dir):
     top.tick_params(direction="in", length=5, width=0.8)
     top.xaxis.set_minor_locator(ticker.NullLocator())
 
-    handles = [
-        Line2D(
-            [], [],
-            color=STYLE[k][1],
-            marker=STYLE[k][2],
-            ls="-",
-            fillstyle="none",
-            ms=MS,
-            label=STYLE[k][0]
-        )
-        for k in ("bits", "nobits")
-    ]
-
-    handles.append(
-        Line2D([], [], color="0.3", lw=1.0, label="Onsager")
-    )
-
-    ax.legend(handles=handles, loc="best", fontsize=7)
+    handles = [Line2D([], [], color=STYLE[k][1], marker=STYLE[k][2], ls="-",
+                      fillstyle="none", ms=MS, label=STYLE[k][0])
+               for k in ("bits", "nobits")]
+    handles.append(Line2D([], [], color="0.3", lw=1.0, label="Onsager"))
+    handles.append(Line2D([], [], color="k", marker="d", ls="-",
+                          fillstyle="none", ms=MS * 0.8,
+                          label=r"$\Delta\sqrt{\langle m^2\rangle}/\sigma_{\Delta}$"))
+    handles.append(Patch(facecolor="0.6", alpha=0.25, edgecolor="0.6",
+                         label=r"$\pm \sigma_{\Delta}$"))
+    ax.legend(handles=handles, loc="best", fontsize=6)
 
     plt.tight_layout(pad=0.3)
-
     for ext in ("pdf", "png"):
-        fig.savefig(
-            output_dir / f"phase_diagram_N{N}.{ext}",
-            bbox_inches="tight"
-        )
-
+        fig.savefig(output_dir / f"magnetization_bits_vs_indep_N{N}.{ext}",
+                    bbox_inches="tight")
     plt.close(fig)
 
-    # ========================================================
-    # FIGURE 2: DIFFERENCE
-    # ========================================================
-
-    Tb, yb, eb = data["bits"]
-    Ti, yi, ei = data["nobits"]
-
-    common, ib, ii = np.intersect1d(
-        np.round(Tb, 5),
-        np.round(Ti, 5),
-        return_indices=True
-    )
-
-    diff = yb[ib] - yi[ii]
-
-    sigma_bits = eb[ib]
-    sigma_indep = ei[ii]
-
-    fig, ax = plt.subplots(figsize=(3.4, 2.8))
-
-    # Difference
-    ax.plot(
-        common, diff,
-        color="0.15",
-        marker="o",
-        markersize=MS,
-        markerfacecolor="none",
-        lw=1.2,
-        label=r"$m_{\mathrm{bits}}-m_{\mathrm{indep}}$",
-        zorder=3
-    )
-
-    # Individual uncertainty contributions
-    ax.fill_between(
-        common,
-        -sigma_bits,
-        sigma_bits,
-        color=STYLE["bits"][1],
-        alpha=0.20,
-        lw=0,
-        label=r"$\pm\sigma_{\mathrm{bits}}$",
-        zorder=1
-    )
-
-    ax.fill_between(
-        common,
-        -sigma_indep,
-        sigma_indep,
-        color=STYLE["nobits"][1],
-        alpha=0.20,
-        lw=0,
-        label=r"$\pm\sigma_{\mathrm{indep}}$",
-        zorder=2
-    )
-
-    ax.axhline(0, color="0.3", lw=0.8, ls="--")
-
-    ax.set_xlabel(r"$T/J$")
-    ax.set_ylabel(
-        r"$\sqrt{\langle m^2\rangle}_{\mathrm{bits}}"
-        r"-\sqrt{\langle m^2\rangle}_{\mathrm{indep}}$"
-    )
-
-    ax.set_xlim(0.9, 3.1)
-    ax.xaxis.set_minor_locator(AutoMinorLocator(2))
-
-    ax.legend(loc="best", fontsize=7)
-
-    plt.tight_layout(pad=0.3)
-
-    for ext in ("pdf", "png"):
-        fig.savefig(
-            output_dir / f"difference_N{N}.{ext}",
-            bbox_inches="tight"
-        )
-
-    plt.close(fig)
-
-    # Statistics
     if len(diff):
-        print(
-            f"  {len(common)} common T | "
-            f"mean |diff| = {np.mean(np.abs(diff)):.3e} | "
-            f"max |diff| = {np.max(np.abs(diff)):.3e}"
-        )
-
-
-# ============================================================
-# MAIN
-# ============================================================
-
+        print(f"  {len(common)} T communs | mean |z| = {np.nanmean(np.abs(z)):.2f} "
+              f"| max |z| = {np.nanmax(np.abs(z)):.2f}")
+        
+        
 if __name__ == "__main__":
 
     N = pick_N()

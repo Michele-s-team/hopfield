@@ -138,7 +138,6 @@ def make_figure(data, N, output_dir):
         ax.plot(T, y, color=c, lw=1.2, zorder=2)
 
         # Only show error bars for independent replicas (NoBits).
-        
         if key == "bits":
             ax.plot(T, y, linestyle="none", marker=mk, color=c,
                     markersize=MS, markerfacecolor="none",
@@ -166,22 +165,25 @@ def make_figure(data, N, output_dir):
     )
 
     diff  = yb[ib] - yi[ii]
-    sigma = ei[ii]
+    sigma = np.sqrt(eb[ib]**2 + ei[ii]**2)
 
-    # différence exprimée en unités de sigma_indep (NaN si sigma = 0)
+    # différence exprimée en unités de sigma_delta (NaN si sigma = 0)
     z = np.where(sigma > 0, diff / np.where(sigma > 0, sigma, 1.0), np.nan)
 
     ax2 = ax.twinx()
-    ax2.plot(common, z, color=DIFF_COLOR, lw=0.9, zorder=1)
+    ax2.plot(common, z, color="k", lw=0.9, zorder=1)
+    ax2.plot(common, z, linestyle="none", marker="d", color="k",
+             markersize=MS * 0.8, markerfacecolor="none",
+             markeredgewidth=0.9, zorder=2)
 
     ax2.fill_between(common, -1, 1,
-                     color=DIFF_COLOR, alpha=0.25, lw=0, zorder=0)
+                     color="0.6", alpha=0.25, lw=0, zorder=0)
 
-    ax2.axhline(0.0, color=DIFF_COLOR, lw=0.6, ls=":", zorder=0)
+    ax2.axhline(0.0, color="k", lw=0.6, ls=":", zorder=0)
 
-    ax2.set_ylabel(r"$(\mathrm{bitwise}-\mathrm{indep.})/\sigma_{\mathrm{indep.}}$",
-                   color=DIFF_COLOR)
-    ax2.tick_params(axis="y", colors=DIFF_COLOR, direction="in")
+    ax2.set_ylabel(r"$\Delta\sqrt{\langle m^2\rangle}/\sigma_{\Delta}$",
+                   color="k")
+    ax2.tick_params(axis="y", colors="k", direction="in")
     ax2.yaxis.set_minor_locator(ticker.NullLocator())
 
     zmax = np.nanmax(np.abs(z)) if np.any(np.isfinite(z)) else 3.0
@@ -203,8 +205,11 @@ def make_figure(data, N, output_dir):
                       fillstyle="none", ms=MS, label=STYLE[k][0])
                for k in ("bits", "nobits")]
     handles.append(Line2D([], [], color="0.3", lw=1.0, label="Onsager"))
-    handles.append(Patch(facecolor=DIFF_COLOR, alpha=0.25, edgecolor=DIFF_COLOR,
-                         label=r"difference $\pm 1\sigma$"))
+    handles.append(Line2D([], [], color="k", marker="d", ls="-",
+                          fillstyle="none", ms=MS * 0.8,
+                          label=r"$\Delta\sqrt{\langle m^2\rangle}/\sigma_{\Delta}$"))
+    handles.append(Patch(facecolor="0.6", alpha=0.25, edgecolor="0.6",
+                         label=r"difference $\pm 1\sigma_{\Delta}$"))
     ax.legend(handles=handles, loc="best", fontsize=6)
 
     plt.tight_layout(pad=0.3)

@@ -9,8 +9,8 @@ import pandas as pd
 # CONFIG
 # ─────────────────────────────────────────────
 METHOD     = "bits"                        # puis "nobits"
-base_dir   = f"../../results/Ising/indep/{METHOD}"
-output_dir = f"../../results/Ising/indep/{METHOD}/moments"
+base_dir   = f"../../results/Ising/{METHOD}"
+output_dir = f"../../results/Ising/{METHOD}/moments"
 os.makedirs(output_dir, exist_ok=True)
 
 C_WINDOW = 6.0     # critère de Sokal : W >= C_WINDOW * tau(W)
