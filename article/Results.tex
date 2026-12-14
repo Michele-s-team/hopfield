@@ -2,20 +2,19 @@
 \noteBastien{les plots sont encore temporaires}
 \subsection{Independence of the realizations}
 \label{subsec:independence}
-
 Because all replicas share the same sequence of random numbers, their evolutions are not independent a priori. This problem already arises for the Ising model: even with independent random initial conditions, the replicas are updated with the same random numbers, which may correlate them.
 
 To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision.
-
-\begin{figure}[H]
-\centering
 \nolinenumbers
-\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N16384.pdf}
-\caption{Phase diagram of the Ising 2D model obtained from the $n_\text{bits}$ independent (red) and bitwise (blue) replicas of a system of $N=64 \cdot 64$ spins (left axis). The difference (right axis) is expressed in unit of $\sigma_\text{indep}$.}
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N4096.pdf}
+\caption{Phase diagram of the Ising 2D model obtained from $R=50$ independent simulations of $n_\text{bits}$ replicas each. The red curves corresponds to the independent replicas reference and the blue one is obtained with the bitwise arithmetic, where the RNG is shared among replicas. The difference (right axis) is expressed in unit of $\sigma_\Delta$, the uncertainty on the difference.}
 \label{fig:phase_diagram_ising}
 \end{figure}
 \linenumbers
 
+\noteBastien{le test proposé par mail diverge pour ising car les réalisations sont correlées}
 In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
 \FloatBarrier
 \subsection{Performance test - Comparison of the two algorithms}
