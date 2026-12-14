@@ -778,7 +778,9 @@ int main() {
             for (int k = 0; k < NK; ++k) {
                 if (!use_kind[k]) continue;
                 cout << " " << kind_name[k] << (job.near[k] ? "*" : "")
-                     << "[nb=" << s[k][0].median << "s, ov=" << s[k][1].median << "s -> " << winner[k] << "]";
+                     << "[nb-t0=" << s[k][0].median - job.t0_nb[k] << "s"
+                     << ", ov-t0=" << s[k][1].median - job.t0_ov[k] << "s"
+                     << " -> " << winner[k] << "]";
             }
             cout << " | thread=" << omp_get_thread_num() << "\n";
         }
