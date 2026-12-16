@@ -95,6 +95,13 @@ def load_run(run_dir):
     Load all replicas of a run.
     Return ({r: m(t)}, sweeps) or (None, None) if unusable.
     """
+    print(f"\nDEBUG run_dir: {os.path.abspath(run_dir)}")
+    print(f"DEBUG directory exists: {os.path.isdir(run_dir)}")
+
+    for root, dirs, fs in os.walk(run_dir):
+        print(f"DEBUG root: {root}")
+        print(f"DEBUG subdirectories: {dirs}")
+        print(f"DEBUG overlap files: {[f for f in fs if f.startswith('overlaps_r')]}")
 
     files = sorted(
         os.path.join(root, f)
