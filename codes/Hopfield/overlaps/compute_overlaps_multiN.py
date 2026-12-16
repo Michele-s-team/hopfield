@@ -23,7 +23,7 @@ import re
 # CONFIGURATION
 # ============================================================
 
-root_dir = Path("../results/Hopfield/test/")
+root_dir = Path("../../../results/Hopfield/indep/bits/")
 
 ALPHA_SELECTION = None
 SKIP_EXISTING = True
