@@ -111,9 +111,9 @@ int main() {
 
     // Number of sweeps to benchmark
     const vector<int>  base_sweeps = {
-        1 << 7,
         1 << 8,
         1 << 9,
+        1 << 10
     };
 
     const int    n_rep = 7;
