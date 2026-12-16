@@ -1,4 +1,3 @@
-```python
 #!/usr/bin/env python3
 """
 For each selected beta{beta} / N{N} / alpha_* / run_* directory:
@@ -242,4 +241,3 @@ for beta_dir in ALL_BETA_DIRS:
                         f"saved ({n_sweeps} sweeps "
                         f"x {n_patterns} patterns)"
                     )
-```
