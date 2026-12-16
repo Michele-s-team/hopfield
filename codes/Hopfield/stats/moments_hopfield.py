@@ -37,43 +37,95 @@ def param_dirs(parent, key):
 # ─────────────────────────────────────────────
 # OVERLAPS
 # ─────────────────────────────────────────────
+
 def load_overlap(path):
-    """Retourne (sweeps, m*(t) = max_mu |m_mu(t)|) ou (None, None)."""
+    """Return (sweeps, m*(t)) or (None, None) with a diagnostic."""
+
     try:
         df = pd.read_csv(path)
-        if df.empty or df.shape[1] < 2:
-            print(f"    Warning: empty/invalid CSV: {path}")
+
+        if df.empty:
+            print(f"    [INVALID] {path}: empty CSV")
             return None, None
+
+        if df.shape[1] < 2:
+            print(f"    [INVALID] {path}: only {df.shape[1]} column(s)")
+            return None, None
+
         sweeps = df.iloc[:, 0].to_numpy(dtype=float)
-        ov = df.iloc[:, 1:].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=float)
+        ov = df.iloc[:, 1:].apply(
+            pd.to_numeric, errors="coerce"
+        ).to_numpy(dtype=float)
+
     except Exception as e:
-        print(f"    Error reading {path}: {e}")
+        print(f"    [INVALID] {path}: read/conversion error: {e}")
         return None, None
-    if np.isnan(ov).any() or np.abs(ov).max() > 1 + 1e-9:
-        print(f"    NaN or |overlap| > 1 in {path}")
+
+    if len(sweeps) == 0:
+        print(f"    [INVALID] {path}: no measurements")
         return None, None
+
+    if not np.isfinite(sweeps).all():
+        bad = np.where(~np.isfinite(sweeps))[0]
+        print(f"    [INVALID] {path}: invalid sweep values at rows {bad[:10]}")
+        return None, None
+
+    if np.isnan(ov).any():
+        bad = np.argwhere(np.isnan(ov))
+        print(f"    [INVALID] {path}: NaN overlaps at positions {bad[:10].tolist()}")
+        return None, None
+
+    if not np.isfinite(ov).all():
+        bad = np.argwhere(~np.isfinite(ov))
+        print(f"    [INVALID] {path}: infinite overlaps at positions {bad[:10].tolist()}")
+        return None, None
+
+    if np.abs(ov).max() > 1 + 1e-9:
+        print(
+            f"    [INVALID] {path}: |overlap| > 1 "
+            f"(max = {np.abs(ov).max():.12g})"
+        )
+        return None, None
+
     return sweeps, np.abs(ov).max(axis=1)
+
 
 def load_run(run_dir):
     """
-    Charge toutes les répliques d'un run.
-    Retourne ({r: m(t)}, sweeps) ou (None, None) si le run est inutilisable.
+    Load all replicas of a run.
+    Return ({r: m(t)}, sweeps) or (None, None) if unusable.
     """
+
     files = sorted(
         os.path.join(root, f)
         for root, _, fs in os.walk(run_dir)
-        for f in fs if re.fullmatch(r"overlaps_r\d+\.csv", f))
+        for f in fs if re.fullmatch(r"overlaps_r\d+\.csv", f)
+    )
+
     if not files:
+        print(f"    [INVALID] {run_dir}: no overlap files found")
         return None, None
+
     reps, sweeps = {}, None
+
     for f in files:
         sw, m = load_overlap(f)
+
         if m is None:
+            print(f"    [REJECTED RUN] {run_dir}")
             return None, None
-        r = int(re.search(r"overlaps_r(\d+)\.csv", os.path.basename(f)).group(1))
+
+        r = int(re.search(
+            r"overlaps_r(\d+)\.csv", os.path.basename(f)
+        ).group(1))
+
         reps[r] = m
+
         if sweeps is None or len(sw) < len(sweeps):
             sweeps = sw
+
+    print(f"    [VALID] {run_dir}: {len(reps)} replicas loaded")
+
     return reps, sweeps
 
 # ─────────────────────────────────────────────
