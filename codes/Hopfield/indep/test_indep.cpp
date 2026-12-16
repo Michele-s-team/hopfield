@@ -149,6 +149,7 @@ void run_job(const Job& job, int N_spins, int R, double beta, double corruption,
 
     // NoBits
     if (RUN_NOBITS) {
+        nobits.SavePatterns(patterns, job.P);
         nobits.OpenSpinFiles();
         nobits.runSweepsIndependentRNG_overlaps(ran_nobits, /*save=*/true, 0.005,
                                        /*burn_in=*/job.N_sweeps/2, talk);
