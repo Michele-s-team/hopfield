@@ -117,7 +117,7 @@ void run_job(const Job& job, int N_spins, int R, double beta, double corruption,
     nobits.setBeta(beta);
 
     // Output directories : Hopfield/indep/{bits,nobits}/beta/N/alpha/run_k
-    const string root = "../../results/Hopfield/indep";
+    const string root = "../../../results/Hopfield/indep";
 
     ostringstream tag;
     tag << "beta" << SimulationBase::format_beta(beta)
