@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
     const bool TALK       = false;   // verbosity of runSweeps
     const unsigned long seed_offset = 0;   // change to get a completely new set of runs
 
-    const int    N_spins    = 32 * 32;
+    const int    N_spins    = 10 * 10;
     const double corruption = 0.05;    // fraction of flipped spins in the initial state
 
     if (argc < 2) {
