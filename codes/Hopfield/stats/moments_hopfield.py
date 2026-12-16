@@ -95,7 +95,7 @@ def load_run(run_dir):
     Load all replicas of a run.
     Return ({r: m(t)}, sweeps) or (None, None) if unusable.
     """
-    
+
     files = sorted(
         os.path.join(root, f)
         for root, _, fs in os.walk(run_dir)
@@ -123,9 +123,7 @@ def load_run(run_dir):
 
         if sweeps is None or len(sw) < len(sweeps):
             sweeps = sw
-
-    print(f"    [VALID] {run_dir}: {len(reps)} replicas loaded")
-
+            
     return reps, sweeps
 
 # ─────────────────────────────────────────────
