@@ -9,7 +9,7 @@ import pandas as pd
 # CONFIG
 # ─────────────────────────────────────────────
 METHOD     = "bits"                        # puis "nobits"
-base_dir   = f"../../results/Hopfield/indep/{METHOD}"
+base_dir   = f"../../../results/Hopfield/indep/{METHOD}"
 output_dir = f"{base_dir}/moments"
 
 C_WINDOW  = 6.0    # critère de Sokal : W >= C_WINDOW * tau(W)
@@ -95,14 +95,7 @@ def load_run(run_dir):
     Load all replicas of a run.
     Return ({r: m(t)}, sweeps) or (None, None) if unusable.
     """
-    print(f"\nDEBUG run_dir: {os.path.abspath(run_dir)}")
-    print(f"DEBUG directory exists: {os.path.isdir(run_dir)}")
-
-    for root, dirs, fs in os.walk(run_dir):
-        print(f"DEBUG root: {root}")
-        print(f"DEBUG subdirectories: {dirs}")
-        print(f"DEBUG overlap files: {[f for f in fs if f.startswith('overlaps_r')]}")
-
+    
     files = sorted(
         os.path.join(root, f)
         for root, _, fs in os.walk(run_dir)
