@@ -69,13 +69,15 @@ static string fmt_time(double s) {
 }
 
 // =============================================================================
-// One job = one (alpha, run): same body as the loop of the sequential code
+// One job = one (beta, alpha, run)
 // =============================================================================
 
-struct Job { int i_alpha; int P; double alpha; int k; int exp_sweeps; int N_sweeps; };
+struct Job { int i_beta; double beta; int i_alpha; int P; double alpha; int k; int exp_sweeps; int N_sweeps; };
 
-void run_job(const Job& job, int N_spins, int R, double beta, double corruption,
+void run_job(const Job& job, int N_spins, double corruption,
              bool RUN_NOBITS, unsigned long seed_offset, bool talk) {
+
+    const double beta = job.beta;
 
     // ── Random number generators ──────────────────
     gsl_rng* ran_init     = gsl_rng_alloc(gsl_rng_gfsr4);
@@ -83,9 +85,10 @@ void run_job(const Job& job, int N_spins, int R, double beta, double corruption,
     gsl_rng* ran_bits     = gsl_rng_alloc(gsl_rng_gfsr4);
     gsl_rng* ran_nobits   = gsl_rng_alloc(gsl_rng_gfsr4);
 
+    // Patterns and initial state do not depend on beta: same disorder at all beta
     gsl_rng_set(ran_init,     mix_seed(job.i_alpha, job.k + seed_offset, 1));
-    gsl_rng_set(ran_bits,     mix_seed(job.i_alpha, job.k + seed_offset, 2));
-    gsl_rng_set(ran_nobits,   mix_seed(job.i_alpha, job.k + seed_offset, 3));
+    gsl_rng_set(ran_bits,     mix_seed(job.i_alpha, job.k + seed_offset, 2 + 10*job.i_beta));
+    gsl_rng_set(ran_nobits,   mix_seed(job.i_alpha, job.k + seed_offset, 3 + 10*job.i_beta));
     gsl_rng_set(ran_patterns, mix_seed(job.i_alpha, job.k + seed_offset, 4));
 
     // ── Initialize models ─────────────────────────
@@ -165,20 +168,20 @@ void run_job(const Job& job, int N_spins, int R, double beta, double corruption,
 
 // =============================================================================
 // Main
-//   ./indep <k>   -> run number k (0..R-1): all alphas, one after the other
+//   ./indep <k>   -> run number k (0..R-1): all betas and alphas, one after the other
 //   Used with a Slurm job array: k = SLURM_ARRAY_TASK_ID
 // =============================================================================
 
 int main(int argc, char** argv) {
 
     // ── Realization parameters ────────────────────
-    const double beta     = 20.0;    // inverse temperature (T = 0.05)
+    const vector<double> betas = {20.0, 4.0, 2.0};   // inverse temperatures
     const int    R        = 50;      // number of independent runs (= size of the job array)
     const bool RUN_NOBITS = true;    // false: bitwise only
     const bool TALK       = false;   // verbosity of runSweeps
     const unsigned long seed_offset = 0;   // change to get a completely new set of runs
 
-    const int    N_spins    = 10 * 10;
+    const int    N_spins    = 32 * 32;
     const double corruption = 0.05;    // fraction of flipped spins in the initial state
 
     if (argc < 2) {
@@ -218,7 +221,7 @@ int main(int argc, char** argv) {
     // P is an integer: remove duplicated points
     P_vals.erase(unique(P_vals.begin(), P_vals.end()), P_vals.end());
 
-    // ── Build the list of alphas for this run ──
+    // ── Build the list of (beta, alpha) for this run ──
     // Adaptive N_sweeps: more sweeps where the grid is finer
 
     vector<Job> jobs;
@@ -229,29 +232,34 @@ int main(int argc, char** argv) {
     const int    exp_base   = 14;
     const int    exp_max    = 18;
 
-    for (int i = 0; i < n; ++i) {
+    for (int b = 0; b < (int)betas.size(); ++b) {
+        for (int i = 0; i < n; ++i) {
 
-        const int lo = max(i - 1, 0);
-        const int hi = min(i + 1, n - 1);
-        const double dalpha = (double)(P_vals[hi] - P_vals[lo]) / N_spins / (hi - lo);
+            const int lo = max(i - 1, 0);
+            const int hi = min(i + 1, n - 1);
+            const double dalpha = (double)(P_vals[hi] - P_vals[lo]) / N_spins / (hi - lo);
 
-        int exp_sweeps = exp_base + (int)round(log2(dalpha_ref / dalpha));
-        exp_sweeps = max(exp_base, min(exp_max, exp_sweeps));
+            int exp_sweeps = exp_base + (int)round(log2(dalpha_ref / dalpha));
+            exp_sweeps = max(exp_base, min(exp_max, exp_sweeps));
 
-        const int N_sweeps = 1 << (exp_sweeps + 1);
-        const double alpha = (double)P_vals[i] / N_spins;   // actual alpha = P/N
+            const int N_sweeps = 1 << (exp_sweeps + 1);
+            const double alpha = (double)P_vals[i] / N_spins;   // actual alpha = P/N
 
-        jobs.push_back({i, P_vals[i], alpha, k, exp_sweeps, N_sweeps});
-        total_work += (double)N_sweeps * P_vals[i];          // rough cost estimate
+            jobs.push_back({b, betas[b], i, P_vals[i], alpha, k, exp_sweeps, N_sweeps});
+            total_work += (double)N_sweeps * P_vals[i];          // rough cost estimate
+        }
     }
+    stable_sort(jobs.begin(), jobs.end(), [](const Job& a, const Job& b) {
+        return (double)a.N_sweeps * a.P > (double)b.N_sweeps * b.P;
+    });
 
     const int nb_jobs = (int)jobs.size();
 
     cout << "Run " << k + 1 << "/" << R << "  N=" << N_spins
-         << "  " << nb_jobs << " alphas  beta=" << beta
+         << "  " << betas.size() << " betas x " << n << " alphas = " << nb_jobs << " jobs"
          << "  nobits=" << (RUN_NOBITS ? "on" : "off") << endl;
 
-    // ── Loop over the alphas ────────────────
+    // ── Loop over the jobs ──────────────────
     auto t_all = chrono::steady_clock::now();
     double done_work = 0;
 
@@ -260,7 +268,7 @@ int main(int argc, char** argv) {
         const Job& job = jobs[j];
         auto t0 = chrono::steady_clock::now();
 
-        run_job(job, N_spins, R, beta, corruption, RUN_NOBITS, seed_offset, TALK);
+        run_job(job, N_spins, corruption, RUN_NOBITS, seed_offset, TALK);
 
         done_work += (double)job.N_sweeps * job.P;
 
@@ -270,8 +278,9 @@ int main(int argc, char** argv) {
         const double eta  = now * (1.0 - frac) / frac;
 
         cout << "[run " << k + 1 << "/" << R << "]"
-             << "  alpha " << j + 1 << "/" << nb_jobs
-             << "  alpha=" << fixed << setprecision(4) << job.alpha
+             << "  job " << j + 1 << "/" << nb_jobs
+             << "  beta=" << fixed << setprecision(2) << job.beta
+             << "  alpha=" << setprecision(4) << job.alpha
              << "  P=" << job.P
              << "  N_sweeps=2^" << job.exp_sweeps + 1
              << "  job=" << fmt_time(dt)
