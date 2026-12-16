@@ -8,7 +8,7 @@ import pandas as pd
 # ─────────────────────────────────────────────
 # CONFIG
 # ─────────────────────────────────────────────
-METHOD     = "bits"                        # puis "nobits"
+METHOD     = "nobits"                        # puis "nobits"
 base_dir   = f"../../../results/Hopfield/indep/{METHOD}"
 output_dir = f"{base_dir}/moments"
 
@@ -123,7 +123,7 @@ def load_run(run_dir):
 
         if sweeps is None or len(sw) < len(sweeps):
             sweeps = sw
-            
+
     return reps, sweeps
 
 # ─────────────────────────────────────────────
