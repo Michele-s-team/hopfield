@@ -28,10 +28,10 @@ public:
     // Explicit formulations (e.g. to compare each against its bitwise equivalent).
     // _overlaps computes the overlaps itself, then picks pure overlaps (complete graph)
     // or overlaps + non-neighbor couplings (non-complete graph).
-    void runSweepsSharedRNG_overlaps(gsl_rng* ran, bool save, double freq, bool talk = false);
-    void runSweepsSharedRNG_neighbors(gsl_rng* ran, bool save, double freq, bool talk = false);
-    void runSweepsIndependentRNG_overlaps(gsl_rng* ran, bool save, double freq, bool talk = false);
-    void runSweepsIndependentRNG_neighbors(gsl_rng* ran, bool save, double freq, bool talk = false);
+    void runSweepsSharedRNG_overlaps(gsl_rng* ran, bool save, double freq, int burn_in =0, bool talk = false);
+    void runSweepsSharedRNG_neighbors(gsl_rng* ran, bool save, double freq, int burn_in =0, bool talk = false);
+    void runSweepsIndependentRNG_overlaps(gsl_rng* ran, bool save, double freq, int burn_in =0, bool talk = false);
+    void runSweepsIndependentRNG_neighbors(gsl_rng* ran, bool save, double freq, int burn_in =0, bool talk = false);
 
 private:
 
@@ -42,8 +42,8 @@ private:
     void DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E);
     void FlipSpin(int spin, int r, SweepMode mode);
 
-    void runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, bool talk=false);
-    void runSweepsIndependentRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, bool talk=false);
+    void runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in =0, bool talk=false);
+    void runSweepsIndependentRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in =0, bool talk=false);
 };
 
 #endif

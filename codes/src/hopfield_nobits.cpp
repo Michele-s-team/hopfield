@@ -126,7 +126,7 @@ void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool tal
 // CORE SWEEP LOOPS (mode-agnostic)
 // =====================================================
 
-void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, bool talk) {
+void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in, bool talk) {
     const int total_sweeps = getNSweeps();
     const int progress_stride = std::max(1, total_sweeps / 10);
     const int save_stride = save ? std::max(1, (int)std::round(1.0 / freq)) : 0;
@@ -136,7 +136,7 @@ void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double fre
     vector<int> max_escape_threshold(N);
     compute_escapes(max_escape_threshold);
 
-    if (save){SaveSpinConfigurations(0);}
+    if (save and burn_in<=0){SaveSpinConfigurations(0);}
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
         for (int step = 0; step < N; ++step) {
@@ -157,19 +157,19 @@ void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double fre
             }
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
     if (talk) std::cout << endl;
 }
 
-void HopfieldNoBits::runSweepsIndependentRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, bool talk) {
+void HopfieldNoBits::runSweepsIndependentRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in, bool talk) {
     const int total_sweeps = getNSweeps();
     const int progress_stride = std::max(1, total_sweeps / 10);
     const int save_stride = save ? std::max(1, (int)std::round(1.0 / freq)) : 0;
 
     std::vector<int> delta_E(n_bits);
 
-    if (save){SaveSpinConfigurations(0);}
+    if (save and burn_in<=0){SaveSpinConfigurations(0);}
 
     for (int sweep = 0; sweep < total_sweeps; ++sweep) {
         for (int step = 0; step < N; ++step) {
@@ -185,7 +185,7 @@ void HopfieldNoBits::runSweepsIndependentRNG_core(gsl_rng* ran, bool save, doubl
             }
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
     if (talk) std::cout << endl;
 }
@@ -194,54 +194,54 @@ void HopfieldNoBits::runSweepsIndependentRNG_core(gsl_rng* ran, bool save, doubl
 // SHARED RNG: formulation-specific entry points
 // =====================================================
 
-void HopfieldNoBits::runSweepsSharedRNG_overlaps(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsSharedRNG_overlaps(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     compute_overlaps();
 
     const int min_deg = *std::min_element(degrees.begin(), degrees.end());
     if (min_deg == N - 1) {
         // Complete graph: pure overlaps, no non-neighbor correction
         if (talk) cout << "Shared RNG: Pure overlaps spin update algorithm" << endl;
-        runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS);
+        runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS, burn_in, talk);
         return;
     }
 
     // Non-complete dense graph: overlaps + non-neighbor couplings
     initCouplings_nonNeighbors();
     if (talk) cout << "Shared RNG: Overlaps and non-neighbors couplings spin update algorithm" << endl;
-    runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS);
+    runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS,burn_in, talk);
 }
 
-void HopfieldNoBits::runSweepsSharedRNG_neighbors(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsSharedRNG_neighbors(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     initCouplings();
     if (talk) cout << "Shared RNG: Neighbors couplings spin update algorithm" << endl;
-    runSweepsSharedRNG_core(ran, save, freq, SweepMode::NEIGHBORS);
+    runSweepsSharedRNG_core(ran, save, freq, SweepMode::NEIGHBORS, burn_in, talk);
 }
 
 // =====================================================
 // INDEPENDENT RNG: formulation-specific entry points
 // =====================================================
 
-void HopfieldNoBits::runSweepsIndependentRNG_overlaps(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsIndependentRNG_overlaps(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     compute_overlaps();
 
     const int min_deg = *std::min_element(degrees.begin(), degrees.end());
     if (min_deg == N - 1) {
         // Complete graph: pure overlaps, no non-neighbor correction
         if (talk) cout << "Independent RNG: Pure overlaps spin update algorithm" << endl;
-        runSweepsIndependentRNG_core(ran, save, freq, SweepMode::OVERLAPS);
+        runSweepsIndependentRNG_core(ran, save, freq, SweepMode::OVERLAPS, burn_in, talk);
         return;
     }
 
     // Non-complete dense graph: overlaps + non-neighbor couplings
     initCouplings_nonNeighbors();
     if (talk) cout << "Independent RNG: Overlaps and non-neighbors couplings spin update algorithm" << endl;
-    runSweepsIndependentRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS);
+    runSweepsIndependentRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS, burn_in, talk);
 }
 
-void HopfieldNoBits::runSweepsIndependentRNG_neighbors(gsl_rng* ran, bool save, double freq, bool talk) {
+void HopfieldNoBits::runSweepsIndependentRNG_neighbors(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     initCouplings();
     if (talk) cout << "Independent RNG: Neighbors couplings spin update algorithm" << endl;
-    runSweepsIndependentRNG_core(ran, save, freq, SweepMode::NEIGHBORS);
+    runSweepsIndependentRNG_core(ran, save, freq, SweepMode::NEIGHBORS, burn_in, talk);
 }
 
 // =====================================================
@@ -274,10 +274,10 @@ void HopfieldNoBits::runSweepsSharedRNG(gsl_rng* ran, bool save, double freq, in
 
     if (T_neigh >= T_over) {
         // Dense graph: overlap formulation is cheaper
-        runSweepsSharedRNG_overlaps(ran, save, freq);
+        runSweepsSharedRNG_overlaps(ran, save, freq, burn_in, talk);
     } else {
         // Sparse graph: direct neighbor-coupling formulation is cheaper
-        runSweepsSharedRNG_neighbors(ran, save, freq);
+        runSweepsSharedRNG_neighbors(ran, save, freq, burn_in, talk);
     }
 }
 
@@ -305,9 +305,9 @@ void HopfieldNoBits::runSweepsIndependentRNG(gsl_rng* ran, bool save, double fre
 
     if (T_neigh >= T_over) {
         // Dense graph: overlap formulation is cheaper
-        runSweepsIndependentRNG_overlaps(ran, save, freq);
+        runSweepsIndependentRNG_overlaps(ran, save, freq, burn_in, talk);
     } else {
         // Sparse graph: direct neighbor-coupling formulation is cheaper
-        runSweepsIndependentRNG_neighbors(ran, save, freq);
+        runSweepsIndependentRNG_neighbors(ran, save, freq, burn_in, talk);
     }
 }
