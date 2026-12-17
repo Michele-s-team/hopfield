@@ -115,7 +115,7 @@ int main() {
     const int    N_sweeps = 0;
     const int    n_rep = 3;
 
-    const string out_path = "../../../results/Hopfield/speedup/init_times_gross.csv";
+    const string out_path = "../../../results/Hopfield/speedup/init_times.csv";
 
     struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
