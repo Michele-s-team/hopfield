@@ -12,12 +12,13 @@ All computations use the MEDIAN times.
   6. 2 curves speed-up vs rho (indep, shared): N, beta fixed, several alpha.
   7. 3 curves overlaps time per sweep vs (1-rho)N (bitwise, indep, shared):
      N, alpha, beta fixed, with a linear fit.
+  8. 2 curves speed-up vs beta (indep, shared): rho, alpha fixed, several N.
 
 Output folders:
   figures/best_method/{bits,indep,shared}/  plot 1, one grid per beta
   figures/bitwise/      plot 7
-  figures/indep/        plots 2-6, speed-up vs classic indep
-  figures/shared/       plots 2-6, speed-up vs classic shared
+  figures/indep/        plots 2-6 and 8, speed-up vs classic indep
+  figures/shared/       plots 2-6 and 8, speed-up vs classic shared
 
 Speed-up = min(t_classic_overlaps, t_classic_neighbors)
          / min(t_bitwise_overlaps, t_bitwise_neighbors)
@@ -36,7 +37,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
-from matplotlib.colors import Normalize
+from matplotlib.colors import Normalize, ListedColormap
+from matplotlib.patches import Patch
+from matplotlib.transforms import offset_copy
 
 DEFAULT_CSV = "speedup_fine.csv"
 STAT = "median"
@@ -50,7 +53,8 @@ PRETTY = {
     "beta": r"$\beta$",
     "N": r"$N$",
 }
-C_OV, C_NE = "C0", "#ff7f0e"
+C_OV, C_NE = "#2b5c8a", "#c8553d"          # symboles : bleu / terracotta
+BG_OV, BG_NE = "#dbe8f4", "#fbe3d6"        # fonds pastel correspondants
 KINDS = ("indep", "shared")
 
 
@@ -114,6 +118,11 @@ def pretty(name):
 def fmt_val(v):
     s = f"{v:.2f}" if abs(v) < 10 else f"{v:.1f}" if abs(v) < 100 else f"{v:.0f}"
     return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+def tag(**params):
+    """Suffixe de nom de fichier : tag(N=1024, beta=1) -> 'N1024_beta1'."""
+    return "_".join(f"{k}{v:g}" for k, v in params.items())
 
 
 def save(fig, outdir, name):
@@ -181,7 +190,7 @@ def cell_boundary(ax, cls, **kw):
     return drawn
 
 
-def grid_axes(ax, X, Y, x, y, title):
+def grid_axes(ax, X, Y, x, y):
     nx, ny = len(X), len(Y)
     ax.set_xlim(-0.5, nx - 0.5)
     ax.set_ylim(-0.5, ny - 0.5)
@@ -193,10 +202,9 @@ def grid_axes(ax, X, Y, x, y, title):
     ax.minorticks_off()
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(pretty(y))
-    ax.set_title(title, fontsize=10)
 
 
-def symbol_map(df, x, y, method, name, title, outdir):
+def symbol_map(df, x, y, method, name, outdir):
     """
     Symbol grid: fastest algorithm (comparison of the median times).
     circle = overlaps, square = neighbors.
@@ -223,28 +231,43 @@ def symbol_map(df, x, y, method, name, title, outdir):
         figsize=(np.clip(0.35 * nx + 3.0, 4.6, 8),
                  np.clip(0.25 * ny + 2.2, 3.4, 6) + 0.4)
     )
-    for mask, m, c in ((ov_wins, "o", C_OV), (ne_wins, "s", C_NE)):
+
+    # fond pastel : 0 = overlaps, 1 = neighbors, vide = non mesuré
+    cls = np.full(T_ov.shape, np.nan)
+    cls[ov_wins], cls[ne_wins] = 0, 1
+    ax.pcolormesh(
+        np.arange(nx + 1) - 0.5, np.arange(ny + 1) - 0.5,
+        np.ma.masked_invalid(cls), cmap=ListedColormap([BG_OV, BG_NE]),
+        vmin=0, vmax=1, edgecolors="white", linewidth=1.2, zorder=1,
+    )
+    for mask, m, c, size in ((ov_wins, "o", C_OV, 34), (ne_wins, "D", C_NE, 28)):
         ii, jj = np.where(mask)
-        ax.scatter(jj, ii, marker=m, s=45, color=c, zorder=3)
+        ax.scatter(jj, ii, marker=m, s=size, color=c, linewidths=0, zorder=3)
 
-    grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y, title)
-    ax.set_xticks(np.arange(nx + 1) - 0.5, minor=True)
-    ax.set_yticks(np.arange(ny + 1) - 0.5, minor=True)
-    ax.grid(True, which="minor", color="0.85", linewidth=0.5, zorder=0)
+    # frontière entre les deux régions
+    cell_boundary(ax, cls, color="0.2", lw=1.4, zorder=4)
 
+    grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y)
+
+    handles = [
+        (Patch(facecolor=bg, edgecolor="none"),
+         Line2D([], [], ls="", marker=m, ms=6, color=c, markeredgewidth=0))
+        for bg, m, c in ((BG_OV, "o", C_OV), (BG_NE, "D", C_NE))
+    ]
     ax.legend(
-        handles=[
-            Line2D([], [], ls="", marker="o", ms=7, color=C_OV, label="overlaps"),
-            Line2D([], [], ls="", marker="s", ms=7, color=C_NE, label="neighbors"),
-        ],
-        loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2,
-        framealpha=0.9, edgecolor="0.7",
+        handles=handles, labels=["overlaps", "neighbors"],
+        loc="upper center", bbox_to_anchor=(0.5, 0), ncol=2,
+        # écart fixe sous l'axe, en points (augmenter vers -36 pour rapprocher)
+        bbox_transform=offset_copy(ax.transAxes, fig=fig, y=-39, units="points"),
+        borderaxespad=0,
+        frameon=False, fontsize=9, handlelength=1.6, handleheight=1.6,
+        columnspacing=2.0,
     )
     fig.tight_layout()
     save(fig, outdir, name)
 
 
-def heatmap(df, x, y, zcol, name, label, title, outdir):
+def heatmap(df, x, y, zcol, name, label, outdir):
     """Colour map of zcol (median over the remaining parameters)."""
     piv = make_pivot(df, x, y, zcol)
     Z = piv.values
@@ -270,7 +293,7 @@ def heatmap(df, x, y, zcol, name, label, title, outdir):
         shading="nearest", cmap="viridis", norm=Normalize(vmin, vmax),
         edgecolors="face", linewidth=0.5,
     )
-    grid_axes(ax, X, Y, x, y, title)
+    grid_axes(ax, X, Y, x, y)
 
     # boundary speed-up = 1 when the map straddles 1
     if vmin < 1 < vmax:
@@ -293,7 +316,7 @@ def heatmap(df, x, y, zcol, name, label, title, outdir):
     save(fig, outdir, name)
 
 
-def line_curves(groups, x, zcol, name, ylabel, title, outdir, cmap_name=None):
+def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     """
     Curves zcol vs x. groups = list of (label, sub-dataframe).
     A single group -> single curve.
@@ -319,11 +342,16 @@ def line_curves(groups, x, zcol, name, ylabel, title, outdir, cmap_name=None):
     if lo < 1 < hi:
         ax.axhline(1.0, color="k", lw=0.6, ls=":", zorder=0)
 
-    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator())
+    if x == "beta":
+        ax.set_xscale("log")   # seul beta est en log, le speed-up reste linéaire
+        ax.xaxis.set_major_locator(ticker.LogLocator(base=10, subs=(1, 2, 5)))
+        ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+    else:
+        ax.xaxis.set_minor_locator(ticker.AutoMinorLocator())
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
-    ax.set_title(title, fontsize=10)
     ax.grid(True, which="major", alpha=0.25, linewidth=0.5)
     if n > 1:
         ax.legend(framealpha=0.9, edgecolor="0.7", ncol=2 if n > 6 else 1)
@@ -364,7 +392,6 @@ def nonneighbor_plot(df, method, N, alpha, beta, name, outdir):
     ax.set_xlabel(r"$(1-\rho)N$")
     lab = "Bitwise" if method == "bitwise" else f"Classic {method}"
     ax.set_ylabel(f"{lab} time per sweep")
-    ax.set_title(rf"$N={N:g}$, $\alpha={alpha:g}$, $\beta={beta:g}$", fontsize=10)
     ax.legend()
     fig.tight_layout()
     save(fig, outdir, name)
@@ -404,12 +431,14 @@ def main():
     N_1 = "max"
     BETAS_1 = None           # liste, ex. [0.5, 1.0, 2.0] ; None = tous
 
+    RHO_MIN_1, RHO_MAX_1 = 0.5, 1.0
+
     # Plot 2 : speed-up vs beta -- N, rho, alpha fixés
     N_2, RHO_2, ALPHA_2 = "max", 1.0, 0.1
 
     # Plot 3 : speed-up vs beta, plusieurs alpha -- N, rho fixés
     N_3, RHO_3 = "max", 0.5
-    ALPHAS_3 = None          # liste, ex. [0.05, 0.1, 0.2] ; None = tous
+    ALPHAS_3 = [0.05, 0.1, 0.2, 0.4, 0.8]   # liste, ex. [0.05, 0.1, 0.2] ; None = tous
 
     # Plot 4 : color plot speed-up (alpha vs rho) -- N et beta fixés
     N_4, BETA_4 = "max", 1.0
@@ -423,6 +452,10 @@ def main():
 
     # Plot 7 : temps (bitwise, indep, shared) vs (1-rho)N -- N, alpha, beta fixés
     N_7, ALPHA_7, BETA_7 = "max", 0.05, 1.0
+
+    # Plot 8 : speed-up vs beta, plusieurs N -- rho, alpha fixés
+    RHO_8, ALPHA_8 = 0.5, 0.1
+    NS_8 = None              # liste, ex. [256, 512, 1024] ; None = tous
 
     # =======================================================================
 
@@ -454,11 +487,7 @@ def main():
     for k in ("N", "rho", "alpha", "beta"):
         print(f"  {k}: {sorted(df[k].unique())}", file=sys.stderr)
 
-    methods = {
-        "bitwise": "bitwise",
-        "indep": "classic indep",
-        "shared": "classic shared",
-    }
+    methods = ("bitwise",) + KINDS
     speed_lab = {
         k: rf"Speed-up vs classic {k}" for k in KINDS
     }
@@ -474,14 +503,13 @@ def main():
         betas = sorted({snap(sub_N, "beta", v) for v in BETAS_1})
     for beta in betas:
         sub = select(sub_N, {"beta": beta})
-        for m, lab in methods.items():
-            path = os.path.join(best_dirs[m], f"best_algo_{m}_alpha_rho_beta{beta:g}")
+        sub = sub[sub["rho"].between(RHO_MIN_1 - 1e-9, RHO_MAX_1 + 1e-9)]
+        for m in methods:
+            name = f"best_algo_{m}_alpha_rho_{tag(N=N, beta=beta)}"
+            path = os.path.join(best_dirs[m], name)
             if os.path.exists(path + ".pdf") and os.path.exists(path + ".png"):
                 continue
-            symbol_map(sub, "rho", "alpha", m,
-                       f"best_algo_{m}_alpha_rho_beta{beta:g}",
-                       rf"Fastest algorithm ({lab}), $N={N:g}$, $\beta={beta:g}$",
-                       best_dirs[m])
+            symbol_map(sub, "rho", "alpha", m, name, best_dirs[m])
 
     # ---- Plot 2 : speed-up vs beta (N, rho, alpha fixed) ----
     N = snap(df, "N", N_2)
@@ -491,8 +519,8 @@ def main():
     for k in KINDS:
         line_curves(
             [("", sub)], "beta", f"speedup_{k}",
-            f"speedup_vs_beta_{k}", speed_lab[k],
-            rf"$N={N:g}$, $\rho={rho:g}$, $\alpha={alpha:g}$", outdirs[k],
+            f"speedup_vs_beta_{k}_{tag(N=N, rho=rho, alpha=alpha)}",
+            speed_lab[k], outdirs[k],
         )
 
     # ---- Plot 3 : speed-up vs beta, several alpha (N, rho fixed) ----
@@ -502,8 +530,8 @@ def main():
     for k in KINDS:
         line_curves(
             groups, "beta", f"speedup_{k}",
-            f"speedup_vs_beta_alphas_{k}", speed_lab[k],
-            rf"$N={N:g}$, $\rho={rho:g}$", outdirs[k], cmap_name="viridis",
+            f"speedup_vs_beta_alphas_{k}_{tag(N=N, rho=rho)}",
+            speed_lab[k], outdirs[k], cmap_name="viridis",
         )
 
     # ---- Plot 4 : colour map speed-up, alpha vs rho (N, beta fixed) ----
@@ -512,8 +540,8 @@ def main():
     sub = select(df, {"N": N, "beta": beta})
     for k in KINDS:
         heatmap(sub, "rho", "alpha", f"speedup_{k}",
-                f"speedup_{k}_alpha_rho", speed_lab[k],
-                rf"$N={N:g}$, $\beta={beta:g}$", outdirs[k])
+                f"speedup_{k}_alpha_rho_{tag(N=N, beta=beta)}",
+                speed_lab[k], outdirs[k])
 
     # ---- Plot 5 : colour map speed-up, N vs rho (alpha, beta fixed) ----
     alpha = snap(df, "alpha", ALPHA_5)
@@ -521,8 +549,8 @@ def main():
     sub = select(df, {"alpha": alpha, "beta": beta})
     for k in KINDS:
         heatmap(sub, "rho", "N", f"speedup_{k}",
-                f"speedup_{k}_N_rho", speed_lab[k],
-                rf"$\alpha={alpha:g}$, $\beta={beta:g}$", outdirs[k])
+                f"speedup_{k}_N_rho_{tag(alpha=alpha, beta=beta)}",
+                speed_lab[k], outdirs[k])
 
     # ---- Plot 6 : speed-up vs rho, several alpha (N, beta fixed) ----
     N = snap(df, "N", N_6)
@@ -531,8 +559,8 @@ def main():
     for k in KINDS:
         line_curves(
             groups, "rho", f"speedup_{k}",
-            f"speedup_vs_rho_alphas_{k}", speed_lab[k],
-            rf"$N={N:g}$, $\beta={beta:g}$", outdirs[k], cmap_name="viridis",
+            f"speedup_vs_rho_alphas_{k}_{tag(N=N, beta=beta)}",
+            speed_lab[k], outdirs[k], cmap_name="viridis",
         )
 
     # ---- Plot 7 : overlaps time vs number of non-neighbors ----
@@ -542,7 +570,24 @@ def main():
     sub = select(df, {"N": N, "alpha": alpha, "beta": beta})
     for m in ("bitwise",) + KINDS:
         nonneighbor_plot(sub, m, N, alpha, beta,
-                         f"time_{m}_vs_nonneighbors", outdirs[m])
+                         f"time_{m}_vs_nonneighbors_{tag(N=N, alpha=alpha, beta=beta)}",
+                         outdirs[m])
+
+    # ---- Plot 8 : speed-up vs beta, several N (rho, alpha fixed) ----
+    rho = snap(df, "rho", RHO_8)
+    alpha = snap(df, "alpha", ALPHA_8)
+    sub = select(df, {"rho": rho, "alpha": alpha})
+    if NS_8 is None:
+        Ns = sorted(sub["N"].unique())
+    else:
+        Ns = sorted({snap(sub, "N", v) for v in NS_8})
+    groups = [(rf"$N={n:g}$", select(sub, {"N": n})) for n in Ns]
+    for k in KINDS:
+        line_curves(
+            groups, "beta", f"speedup_{k}",
+            f"speedup_vs_beta_N_{k}_{tag(rho=rho, alpha=alpha)}",
+            speed_lab[k], outdirs[k], cmap_name="viridis",
+        )
 
 
 if __name__ == "__main__":
