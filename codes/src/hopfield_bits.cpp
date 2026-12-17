@@ -371,7 +371,7 @@ void HopfieldBits::compute_shifted_overlaps() {
 // =====================================================
 
 
-void HopfieldBits::compute_escapes(vector<int>& max_escape_threshold, bool talk){
+void HopfieldBits::compute_escapes(vector<int>& max_escape_threshold, bool couplings_already_computed, bool talk){
 
     auto beta = getBeta();
 
@@ -379,15 +379,12 @@ void HopfieldBits::compute_escapes(vector<int>& max_escape_threshold, bool talk)
     double rho = mean_degree / (N-1); 
     double desired_escape_ratio=0.05;
 
-    bool condition = beta*rho*sqrt(P)<= log(1.0 / desired_escape_ratio)* sqrt(M_PI/2)/2;
+    bool condition = false ; //TEMPORARY FOR BENCHMARK, else beta*rho*sqrt(P)<= log(1.0 / desired_escape_ratio)* sqrt(M_PI/2)/2;
 
     if (condition){
         if (talk) cout <<"compute tight escape conditions"<<endl;
-        auto t1 = std::chrono::steady_clock::now();
-        initCouplingsBits();             // computed twice if the method is neighbors-based, not a huge issue as 
-                                         // "condition" is only fulfilled at low density
-        
-        auto t2 = std::chrono::steady_clock::now();
+
+        if (!couplings_already_computed){initCouplingsBits(); }
         for (int spin = 0; spin < N; ++spin) {
             vector<int> acc(n_bits, 0);
             for (int k = 0; k < degrees[spin]; ++k)
@@ -396,11 +393,7 @@ void HopfieldBits::compute_escapes(vector<int>& max_escape_threshold, bool talk)
                     acc[r] += abs(g - P);                  
                 }
             max_escape_threshold[spin] = *max_element(acc.begin(), acc.end());
-        }
-
-        auto t3 = std::chrono::steady_clock::now();
-        auto ms = [](auto a, auto b){ return std::chrono::duration<double, std::milli>(b-a).count(); };
-       
+        }       
 
         int mean_escape_threshold = static_cast<int>(accumulate(max_escape_threshold.begin(),
                                                     max_escape_threshold.end(), 0LL)
@@ -518,6 +511,7 @@ void HopfieldBits::runSweeps_neighbors(gsl_rng* ran, bool save, double freq, int
     if (talk) cout << "Neighbors couplings spin update algorithm" << endl;
 
     initCouplingsBits();
+    bool couplings_computed = true;
 
     const int total_sweeps    = getNSweeps();
     const int progress_stride = max(1, total_sweeps / 10);
@@ -549,7 +543,7 @@ void HopfieldBits::runSweeps_neighbors(gsl_rng* ran, bool save, double freq, int
     // Precompute Σ_j |g_ij| once for all i and store the max over replicas in a list, to determine
     // the escape condition boundary
     vector<int> max_escape_threshold(N);
-    compute_escapes(max_escape_threshold);
+    compute_escapes(max_escape_threshold, couplings_computed, talk);
 
     if (save and burn_in<=0){SaveSpinConfigurations(0);}         
 
@@ -600,7 +594,7 @@ void HopfieldBits::runSweeps_neighbors(gsl_rng* ran, bool save, double freq, int
             S_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     if (talk) cout << endl;
@@ -665,7 +659,7 @@ void HopfieldBits::runSweeps_overlaps(gsl_rng* ran, bool save, double freq, int 
     // Precompute Σ_j |g_ij| once for all i and store the max over replicas in a list, to determine
     // the escape condition boundary
     vector<int> max_escape_threshold(N);
-    compute_escapes(max_escape_threshold);
+    compute_escapes(max_escape_threshold, false, talk);
     vector<vector<UnsignedInt>>().swap(Couplings);  //free Couplings from memory as no longer required
 
     if (save and burn_in<=0){SaveSpinConfigurations(0);}   
@@ -826,7 +820,7 @@ void HopfieldBits::runSweeps_overlaps(gsl_rng* ran, bool save, double freq, int 
             S_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     if (talk) cout << endl;
@@ -912,7 +906,7 @@ void HopfieldBits::runSweeps_pure_overlaps(gsl_rng* ran, bool save, double freq,
     // the escape condition boundary
     
     vector<int> max_escape_threshold(N);
-    compute_escapes(max_escape_threshold);
+    compute_escapes(max_escape_threshold, false, talk);
     vector<vector<UnsignedInt>>().swap(Couplings);  //free Couplings from memory as no longer required
 
     if (save and burn_in<=0){SaveSpinConfigurations(0);}   
@@ -1013,7 +1007,7 @@ void HopfieldBits::runSweeps_pure_overlaps(gsl_rng* ran, bool save, double freq,
             S_i ^= &mask;
         }
 
-        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in);
+        saveAndReport(sweep + 1, save, save_stride, total_sweeps, progress_stride, burn_in, talk);
     }
 
     if (talk) cout << endl;

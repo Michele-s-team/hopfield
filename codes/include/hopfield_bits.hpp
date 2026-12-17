@@ -64,7 +64,7 @@ public:
 
     void patternsToCanonical();
 
-    void compute_escapes(vector<int>&, bool talk=false);
+    void compute_escapes(vector<int>&, bool couplings_already_computed=false, bool talk=false);
     
     void runSweeps(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);
     void runSweeps_neighbors(gsl_rng* ran, bool save, double freq, int burn_in=0, bool talk=false);

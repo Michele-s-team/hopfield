@@ -35,14 +35,14 @@ public:
 
 private:
 
-    void compute_escapes(vector<int>&, bool talk=false);
+    void compute_escapes(vector<int>&, bool couplings_already_computed=false, bool talk=false);
 
     enum class SweepMode { NEIGHBORS, OVERLAPS, OVERLAPS_NON_NEIGHBORS };
 
     void DeltaE_all(int spin, SweepMode mode, vector<int>& delta_E);
     void FlipSpin(int spin, int r, SweepMode mode);
 
-    void runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in =0, bool talk=false);
+    void runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in =0, bool talk=false, bool couplings_computed = false);
     void runSweepsIndependentRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in =0, bool talk=false);
 };
 

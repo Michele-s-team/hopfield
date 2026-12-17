@@ -79,7 +79,7 @@ void HopfieldNoBits::FlipSpin(int spin, int r, SweepMode mode) {
 }
 
 
-void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool talk){
+void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool couplings_already_computed, bool talk){
 
     auto beta = getBeta();
 
@@ -87,15 +87,12 @@ void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool tal
     double rho = mean_degree / (N-1); 
     double desired_escape_ratio=0.05;
 
-    bool condition = beta*rho*sqrt(P)<= log(1.0 / desired_escape_ratio)* sqrt(M_PI/2)/2;
+    bool condition = false; //TEMPORARY FOR BENCHMARK, else beta*rho*sqrt(P)<= log(1.0 / desired_escape_ratio)* sqrt(M_PI/2)/2;
 
     if (condition){
         if (talk) cout <<"compute tight escape conditions"<<endl;
-        auto t1 = std::chrono::steady_clock::now();
-        initCouplings();             // computed twice if the method is neighbors-based, not a huge issue as 
-                                         // "condition" is only fulfilled at low density
+        if (!couplings_already_computed){initCouplings(); }
         
-        auto t2 = std::chrono::steady_clock::now();
         for (int spin = 0; spin < N; ++spin) {
             vector<int> acc(n_bits, 0);
             for (int k = 0; k < degrees[spin]; ++k)
@@ -103,11 +100,7 @@ void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool tal
                     acc[r] += abs(couplings[spin][k * n_bits + r]);                  
                 }
             max_escape_threshold[spin] = *max_element(acc.begin(), acc.end());
-        }
-
-        auto t3 = std::chrono::steady_clock::now();
-        auto ms = [](auto a, auto b){ return std::chrono::duration<double, std::milli>(b-a).count(); };
-       
+        }       
 
         int mean_escape_threshold = static_cast<int>(accumulate(max_escape_threshold.begin(),
                                                     max_escape_threshold.end(), 0LL)
@@ -126,7 +119,7 @@ void HopfieldNoBits::compute_escapes(vector<int>& max_escape_threshold, bool tal
 // CORE SWEEP LOOPS (mode-agnostic)
 // =====================================================
 
-void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in, bool talk) {
+void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double freq, SweepMode mode, int burn_in, bool talk, bool couplings_computed) {
     const int total_sweeps = getNSweeps();
     const int progress_stride = std::max(1, total_sweeps / 10);
     const int save_stride = save ? std::max(1, (int)std::round(1.0 / freq)) : 0;
@@ -134,7 +127,8 @@ void HopfieldNoBits::runSweepsSharedRNG_core(gsl_rng* ran, bool save, double fre
     std::vector<int> delta_E(n_bits);
 
     vector<int> max_escape_threshold(N);
-    compute_escapes(max_escape_threshold);
+
+    compute_escapes(max_escape_threshold, couplings_computed);
 
     if (save and burn_in<=0){SaveSpinConfigurations(0);}
 
@@ -208,13 +202,14 @@ void HopfieldNoBits::runSweepsSharedRNG_overlaps(gsl_rng* ran, bool save, double
     // Non-complete dense graph: overlaps + non-neighbor couplings
     initCouplings_nonNeighbors();
     if (talk) cout << "Shared RNG: Overlaps and non-neighbors couplings spin update algorithm" << endl;
-    runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS,burn_in, talk);
+    runSweepsSharedRNG_core(ran, save, freq, SweepMode::OVERLAPS_NON_NEIGHBORS, burn_in, talk);
 }
 
 void HopfieldNoBits::runSweepsSharedRNG_neighbors(gsl_rng* ran, bool save, double freq, int burn_in, bool talk) {
     initCouplings();
+    bool couplings_computed = true;
     if (talk) cout << "Shared RNG: Neighbors couplings spin update algorithm" << endl;
-    runSweepsSharedRNG_core(ran, save, freq, SweepMode::NEIGHBORS, burn_in, talk);
+    runSweepsSharedRNG_core(ran, save, freq, SweepMode::NEIGHBORS, burn_in, talk, couplings_computed);
 }
 
 // =====================================================
