@@ -108,9 +108,9 @@ static vector<double> make_grid(double lo, double hi, double step) {
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
     vector<int>    sizes        = {16, 20, 24, 28, 32};
-    vector<double> alpha_vals   = make_grid(0.05,  0.8, 0.05);
-    vector<double> rho_vals     = make_grid(0.05,  1.0, 0.05);
-    vector<double> temperatures = make_grid(0.05,  1.0, 0.05);
+    vector<double> alpha_vals   = make_grid(0.05, 0.8, 0.05);
+    vector<double> rho_vals     = make_grid(0.05, 1.0, 0.05);
+    vector<double> temperatures = make_grid(0.05, 1.0, 0.05);
 
     const int    N_sweeps = 0;
     const int    n_rep = 3;

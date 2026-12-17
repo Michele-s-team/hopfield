@@ -233,13 +233,18 @@ BetaPlan plan_for_beta(const vector<pair<double, Boundary>>& v, double beta) {
 
 // Side predicted for a cell. Two lines: mean of the (unit) coefficients.
 // Otherwise (one beta with a single/unknown regime): agreement of both, else unknown.
-static int side_planned(const BetaPlan& P, double rho, double alpha) {
+// Side predicted for a cell. Two lines: (unit) coefficients linearly interpolated in beta.
+// Otherwise (one beta with a single/unknown regime): agreement of both, else unknown.
+static int side_planned(const BetaPlan& P, double beta, double rho, double alpha) {
     if (P.lo.regime == Regime::Line && P.hi.regime == Regime::Line) {
+        // weight of the upper beta (0 if beta is exact or out of range)
+        const double w = (P.beta_hi != P.beta_lo)
+                             ? (beta - P.beta_lo) / (P.beta_hi - P.beta_lo) : 0.0;
         Boundary m;
         m.regime = Regime::Line;
-        m.a = 0.5 * (P.lo.a + P.hi.a);
-        m.b = 0.5 * (P.lo.b + P.hi.b);
-        m.c = 0.5 * (P.lo.c + P.hi.c);
+        m.a = (1 - w) * P.lo.a + w * P.hi.a;
+        m.b = (1 - w) * P.lo.b + w * P.hi.b;
+        m.c = (1 - w) * P.lo.c + w * P.hi.c;
         return side_of(m, rho, alpha);
     }
     const int s1 = side_of(P.lo, rho, alpha), s2 = side_of(P.hi, rho, alpha);
@@ -432,11 +437,11 @@ int main() {
     const int    L_min       = sizes.front();   // 16 -> N_min = 256
     const int    N_min       = L_min * L_min;
     const int    min_sweeps  = 16;           
-    const double sweep_power = 1.5;
+    const double sweep_power = 1;
 
     // Number of sweeps to benchmark
     const int base_sweeps = 1 <<10;
-    const int    n_rep = 9;
+    const int    n_rep = 7;
 
     // Single-regime betas: thresholds on the extrapolated overlaps fraction
     const bool   infer_single = true;
@@ -522,7 +527,7 @@ int main() {
 
                 for (int i = 0; i < nr; ++i)
                     for (int j = 0; j < na; ++j)
-                        pl.side[k][i][j] = side_planned(P, rho_vals[i], alpha_vals[j]);
+                        pl.side[k][i][j] = side_planned(P, beta, rho_vals[i], alpha_vals[j]);
 
                 for (int i = 0; i < nr; ++i)
                     for (int j = 0; j < na; ++j) {

@@ -240,7 +240,7 @@ def symbol_map(df, x, y, method, name, outdir):
         np.ma.masked_invalid(cls), cmap=ListedColormap([BG_OV, BG_NE]),
         vmin=0, vmax=1, edgecolors="white", linewidth=1.2, zorder=1,
     )
-    for mask, m, c, size in ((ov_wins, "o", C_OV, 34), (ne_wins, "D", C_NE, 28)):
+    for mask, m, c, size in ((ov_wins, "o", C_OV, 34), (ne_wins, "s", C_NE, 28)):
         ii, jj = np.where(mask)
         ax.scatter(jj, ii, marker=m, s=size, color=c, linewidths=0, zorder=3)
 
