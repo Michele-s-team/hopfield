@@ -3,12 +3,21 @@
 Figures benchmark classic vs bitwise.
 All computations use the MEDIAN times.
 
-  1. 3 symbol grids (alpha vs rho): fastest algorithm (overlaps = circle,
+  1. 3 symbol grids per beta (alpha vs rho): fastest algorithm (overlaps = circle,
      neighbors = square) for bitwise / classic indep / classic shared.
   2. 2 curves speed-up vs beta (indep, shared): N, rho, alpha fixed.
   3. 2 curves speed-up vs beta (indep, shared): N, rho fixed, several alpha.
   4. 2 colour maps speed-up (indep, shared): alpha vs rho, N and beta fixed.
   5. 2 colour maps speed-up (indep, shared): N vs rho, alpha and beta fixed.
+  6. 2 curves speed-up vs rho (indep, shared): N, beta fixed, several alpha.
+  7. 3 curves overlaps time per sweep vs (1-rho)N (bitwise, indep, shared):
+     N, alpha, beta fixed, with a linear fit.
+
+Output folders:
+  figures/best_method/{bits,indep,shared}/  plot 1, one grid per beta
+  figures/bitwise/      plot 7
+  figures/indep/        plots 2-6, speed-up vs classic indep
+  figures/shared/       plots 2-6, speed-up vs classic shared
 
 Speed-up = min(t_classic_overlaps, t_classic_neighbors)
          / min(t_bitwise_overlaps, t_bitwise_neighbors)
@@ -32,6 +41,7 @@ from matplotlib.colors import Normalize
 DEFAULT_CSV = "speedup_fine.csv"
 STAT = "median"
 AGG = "median"
+SWEEPS_PER_TIMING = 1    # nombre de sweeps couverts par un temps du CSV
 
 MARKERS = ["o", "s", "D", "^", "v", "P", "X"]
 PRETTY = {
@@ -110,7 +120,9 @@ def save(fig, outdir, name):
     kw = dict(bbox_inches="tight", pad_inches=0.05)
     fig.savefig(os.path.join(outdir, f"{name}.pdf"), **kw)
     fig.savefig(os.path.join(outdir, f"{name}.png"), dpi=300, **kw)
-    print(f"  -> {name}.pdf / .png")
+    folder = os.path.join(os.path.basename(os.path.dirname(outdir)),
+                          os.path.basename(outdir))
+    print(f"  -> {folder}/{name}.pdf / .png")
     plt.close(fig)
 
 
@@ -281,14 +293,14 @@ def heatmap(df, x, y, zcol, name, label, title, outdir):
     save(fig, outdir, name)
 
 
-def beta_curves(groups, zcol, name, ylabel, title, outdir, cmap_name=None):
+def line_curves(groups, x, zcol, name, ylabel, title, outdir, cmap_name=None):
     """
-    Curves zcol vs beta. groups = list of (label, sub-dataframe).
+    Curves zcol vs x. groups = list of (label, sub-dataframe).
     A single group -> single curve.
     """
-    groups = [(l, s) for l, s in groups if s["beta"].nunique() >= 2]
+    groups = [(l, s) for l, s in groups if s[x].nunique() >= 2]
     if not groups:
-        print(f"  [skip] {name}: not enough beta values")
+        print(f"  [skip] {name}: not enough {x} values")
         return
 
     n = len(groups)
@@ -299,7 +311,7 @@ def beta_curves(groups, zcol, name, ylabel, title, outdir, cmap_name=None):
 
     fig, ax = plt.subplots(figsize=(4, 3.2))
     for i, (lab, s) in enumerate(groups):
-        c = s.groupby("beta")[zcol].agg(AGG).sort_index()
+        c = s.groupby(x)[zcol].agg(AGG).sort_index()
         ax.plot(c.index, c.values, marker=MARKERS[i % len(MARKERS)],
                 markersize=4, color=palette[i], label=lab)
 
@@ -309,7 +321,7 @@ def beta_curves(groups, zcol, name, ylabel, title, outdir, cmap_name=None):
 
     ax.xaxis.set_minor_locator(ticker.AutoMinorLocator())
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
-    ax.set_xlabel(pretty("beta"))
+    ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
     ax.set_title(title, fontsize=10)
     ax.grid(True, which="major", alpha=0.25, linewidth=0.5)
@@ -318,6 +330,59 @@ def beta_curves(groups, zcol, name, ylabel, title, outdir, cmap_name=None):
 
     fig.tight_layout()
     save(fig, outdir, name)
+
+
+def nonneighbor_plot(df, method, N, alpha, beta, name, outdir):
+    """
+    Overlaps time per sweep of `method` vs x = (1-rho)N (number of non-neighbors).
+    Linear fit on x > 0 only: rho = 1 runs another routine (pure overlaps),
+    so that point tests the extrapolation.
+    """
+    col = time_cols(method)[0]
+    c = df.groupby("rho")[col].agg(AGG).dropna()
+    x = (1.0 - c.index.values.astype(float)) * N
+    order = np.argsort(x)
+    x, t = x[order], c.values[order] / SWEEPS_PER_TIMING
+
+    fit = x > 1e-9
+    if fit.sum() < 3:
+        print(f"  [skip] {name}: not enough rho values")
+        return
+    b, a = np.polyfit(x[fit], t[fit], 1)
+    r2 = 1 - np.sum((t[fit] - a - b * x[fit]) ** 2) / np.sum((t[fit] - t[fit].mean()) ** 2)
+    P = alpha * N
+
+    fig, ax = plt.subplots(figsize=(4, 3.2))
+    xx = np.linspace(0, x.max(), 200)
+    ax.plot(xx, a + b * xx, color="0.3", lw=1.0, label=rf"linear fit, $R^2={r2:.3f}$")
+    ax.plot(x[fit], t[fit], ls="", marker="o", ms=4, color="C0", label="overlaps + non-neighbors")
+    if (~fit).any():
+        ax.plot(x[~fit], t[~fit], ls="", marker="^", ms=5, color="C3", label="pure overlaps")
+    ax.axvline(P, color="0.4", lw=0.8, ls="--", label=r"$(1-\rho)N = P$")
+    ax.set_xlim(left=-0.02 * x.max())
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel(r"$(1-\rho)N$")
+    lab = "Bitwise" if method == "bitwise" else f"Classic {method}"
+    ax.set_ylabel(f"{lab} time per sweep")
+    ax.set_title(rf"$N={N:g}$, $\alpha={alpha:g}$, $\beta={beta:g}$", fontsize=10)
+    ax.legend()
+    fig.tight_layout()
+    save(fig, outdir, name)
+
+    if a > 0:
+        print(f"  [fit {method}] t = a + b x : a = {a:.4g}, b = {b:.4g}, "
+              f"t(x=P)/a = {1 + b * P / a:.2f}, R2 = {r2:.3f}")
+    else:
+        print(f"  [fit {method}] ordonnée à l'origine négative ou nulle : a = {a:.4g}")
+
+
+def alpha_groups(df, alphas):
+    """[(label, sub-dataframe)] ; alphas=None -> all values in df."""
+    if alphas is None:
+        values = sorted(df["alpha"].unique())
+    else:
+        values = sorted({snap(df, "alpha", a) for a in alphas})
+    return [(rf"$\alpha={a:g}$", select(df, {"alpha": a})) for a in values]
 
 
 # --------------------------------------------------------------------------- main
@@ -335,14 +400,15 @@ def main():
     # Chaque valeur est ramenée à la valeur la plus proche du fichier.
     # =======================================================================
 
-    # Plot 1 : grilles de symboles (alpha vs rho) -- N et beta fixés
-    N_1, BETA_1 = "max", 1.0
+    # Plot 1 : grilles de symboles (alpha vs rho) -- N fixé, un plot par beta
+    N_1 = "max"
+    BETAS_1 = None           # liste, ex. [0.5, 1.0, 2.0] ; None = tous
 
     # Plot 2 : speed-up vs beta -- N, rho, alpha fixés
     N_2, RHO_2, ALPHA_2 = "max", 1.0, 0.1
 
     # Plot 3 : speed-up vs beta, plusieurs alpha -- N, rho fixés
-    N_3, RHO_3 = "max", 1.0
+    N_3, RHO_3 = "max", 0.5
     ALPHAS_3 = None          # liste, ex. [0.05, 0.1, 0.2] ; None = tous
 
     # Plot 4 : color plot speed-up (alpha vs rho) -- N et beta fixés
@@ -351,12 +417,25 @@ def main():
     # Plot 5 : color plot speed-up (N vs rho) -- alpha et beta fixés
     ALPHA_5, BETA_5 = 0.1, 1.0
 
+    # Plot 6 : speed-up vs rho, plusieurs alpha -- N et beta fixés
+    N_6, BETA_6 = "max", 1.0
+    ALPHAS_6 = [0.05, 0.1, 0.2, 0.4, 0.8]   # None = tous
+
+    # Plot 7 : temps (bitwise, indep, shared) vs (1-rho)N -- N, alpha, beta fixés
+    N_7, ALPHA_7, BETA_7 = "max", 0.05, 1.0
+
     # =======================================================================
 
     set_style(True)
     df = pd.read_csv(csv)
-    outdir = os.path.join(os.path.dirname(os.path.abspath(csv)), "figures")
-    os.makedirs(outdir, exist_ok=True)
+    root = os.path.join(os.path.dirname(os.path.abspath(csv)), "figures")
+    outdirs = {k: os.path.join(root, k) for k in KINDS + ("bitwise",)}
+    # sous-dossiers de best_method : méthode -> nom du dossier
+    best_dirs = {m: os.path.join(root, "best_method", sub_name)
+                 for m, sub_name in (("bitwise", "bits"), ("indep", "indep"),
+                                     ("shared", "shared"))}
+    for d in list(outdirs.values()) + list(best_dirs.values()):
+        os.makedirs(d, exist_ok=True)
 
     needed = ["N", "rho", "alpha", "beta"]
     for m in ("bitwise",) + KINDS:
@@ -386,14 +465,23 @@ def main():
 
     print("Figures:")
 
-    # ---- Plot 1 : symbol grids ----
+    # ---- Plot 1 : symbol grids, one per beta and per method ----
     N = snap(df, "N", N_1)
-    beta = snap(df, "beta", BETA_1)
-    sub = select(df, {"N": N, "beta": beta})
-    for m, lab in methods.items():
-        symbol_map(sub, "rho", "alpha", m, f"best_algo_{m}_alpha_rho",
-                   rf"Fastest algorithm ({lab}), $N={N:g}$, $\beta={beta:g}$",
-                   outdir)
+    sub_N = select(df, {"N": N})
+    if BETAS_1 is None:
+        betas = sorted(sub_N["beta"].unique())
+    else:
+        betas = sorted({snap(sub_N, "beta", v) for v in BETAS_1})
+    for beta in betas:
+        sub = select(sub_N, {"beta": beta})
+        for m, lab in methods.items():
+            path = os.path.join(best_dirs[m], f"best_algo_{m}_alpha_rho_beta{beta:g}")
+            if os.path.exists(path + ".pdf") and os.path.exists(path + ".png"):
+                continue
+            symbol_map(sub, "rho", "alpha", m,
+                       f"best_algo_{m}_alpha_rho_beta{beta:g}",
+                       rf"Fastest algorithm ({lab}), $N={N:g}$, $\beta={beta:g}$",
+                       best_dirs[m])
 
     # ---- Plot 2 : speed-up vs beta (N, rho, alpha fixed) ----
     N = snap(df, "N", N_2)
@@ -401,26 +489,21 @@ def main():
     alpha = snap(df, "alpha", ALPHA_2)
     sub = select(df, {"N": N, "rho": rho, "alpha": alpha})
     for k in KINDS:
-        beta_curves(
-            [("", sub)], f"speedup_{k}",
+        line_curves(
+            [("", sub)], "beta", f"speedup_{k}",
             f"speedup_vs_beta_{k}", speed_lab[k],
-            rf"$N={N:g}$, $\rho={rho:g}$, $\alpha={alpha:g}$", outdir,
+            rf"$N={N:g}$, $\rho={rho:g}$, $\alpha={alpha:g}$", outdirs[k],
         )
 
     # ---- Plot 3 : speed-up vs beta, several alpha (N, rho fixed) ----
     N = snap(df, "N", N_3)
     rho = snap(df, "rho", RHO_3)
-    sub = select(df, {"N": N, "rho": rho})
-    if ALPHAS_3 is None:
-        alphas = sorted(sub["alpha"].unique())
-    else:
-        alphas = sorted({snap(df, "alpha", a) for a in ALPHAS_3})
-    groups = [(rf"$\alpha={a:g}$", select(sub, {"alpha": a})) for a in alphas]
+    groups = alpha_groups(select(df, {"N": N, "rho": rho}), ALPHAS_3)
     for k in KINDS:
-        beta_curves(
-            groups, f"speedup_{k}",
+        line_curves(
+            groups, "beta", f"speedup_{k}",
             f"speedup_vs_beta_alphas_{k}", speed_lab[k],
-            rf"$N={N:g}$, $\rho={rho:g}$", outdir, cmap_name="viridis",
+            rf"$N={N:g}$, $\rho={rho:g}$", outdirs[k], cmap_name="viridis",
         )
 
     # ---- Plot 4 : colour map speed-up, alpha vs rho (N, beta fixed) ----
@@ -430,7 +513,7 @@ def main():
     for k in KINDS:
         heatmap(sub, "rho", "alpha", f"speedup_{k}",
                 f"speedup_{k}_alpha_rho", speed_lab[k],
-                rf"$N={N:g}$, $\beta={beta:g}$", outdir)
+                rf"$N={N:g}$, $\beta={beta:g}$", outdirs[k])
 
     # ---- Plot 5 : colour map speed-up, N vs rho (alpha, beta fixed) ----
     alpha = snap(df, "alpha", ALPHA_5)
@@ -439,7 +522,27 @@ def main():
     for k in KINDS:
         heatmap(sub, "rho", "N", f"speedup_{k}",
                 f"speedup_{k}_N_rho", speed_lab[k],
-                rf"$\alpha={alpha:g}$, $\beta={beta:g}$", outdir)
+                rf"$\alpha={alpha:g}$, $\beta={beta:g}$", outdirs[k])
+
+    # ---- Plot 6 : speed-up vs rho, several alpha (N, beta fixed) ----
+    N = snap(df, "N", N_6)
+    beta = snap(df, "beta", BETA_6)
+    groups = alpha_groups(select(df, {"N": N, "beta": beta}), ALPHAS_6)
+    for k in KINDS:
+        line_curves(
+            groups, "rho", f"speedup_{k}",
+            f"speedup_vs_rho_alphas_{k}", speed_lab[k],
+            rf"$N={N:g}$, $\beta={beta:g}$", outdirs[k], cmap_name="viridis",
+        )
+
+    # ---- Plot 7 : overlaps time vs number of non-neighbors ----
+    N = snap(df, "N", N_7)
+    alpha = snap(df, "alpha", ALPHA_7)
+    beta = snap(df, "beta", BETA_7)
+    sub = select(df, {"N": N, "alpha": alpha, "beta": beta})
+    for m in ("bitwise",) + KINDS:
+        nonneighbor_plot(sub, m, N, alpha, beta,
+                         f"time_{m}_vs_nonneighbors", outdirs[m])
 
 
 if __name__ == "__main__":

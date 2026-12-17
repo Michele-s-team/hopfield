@@ -125,8 +125,15 @@ def fit_line(rho, alpha, ratio_nb_ov, lam):
     y = (ratio_nb_ov >= 1.0).astype(float)
     if y.min() == y.max():
         return None
-    w = np.abs(np.log(ratio_nb_ov))
-    w = np.maximum(w, 1e-6)
+
+    w = np.maximum(np.abs(np.log(ratio_nb_ov)), 1e-6)
+
+    # Pondération équilibrée par classe (style sklearn "balanced")
+    n_tot = len(y)
+    n_pos = y.sum()          # overlaps wins (y == 1)
+    n_neg = n_tot - n_pos    # neighbors wins (y == 0)
+    class_w = np.where(y > 0, n_tot / (2.0 * n_pos), n_tot / (2.0 * n_neg))
+    w = w * class_w
     sgn = 2.0 * y - 1.0
 
     def loss(p):

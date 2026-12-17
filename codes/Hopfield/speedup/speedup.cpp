@@ -106,7 +106,7 @@ int main() {
 
     const int    L_min       = sizes.front();   // 16 -> N_min = 256
     const int    N_min       = L_min * L_min;
-    const int    min_sweeps  = 16;           
+    const int    min_sweeps  = 32;           
     const double sweep_power = 1.5;
 
     // Number of sweeps to benchmark
