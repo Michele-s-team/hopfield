@@ -252,7 +252,7 @@ def symbol_map(df, x, y, method, name, outdir):
     handles = [
         (Patch(facecolor=bg, edgecolor="none"),
          Line2D([], [], ls="", marker=m, ms=6, color=c, markeredgewidth=0))
-        for bg, m, c in ((BG_OV, "o", C_OV), (BG_NE, "D", C_NE))
+        for bg, m, c in ((BG_OV, "o", C_OV), (BG_NE, "s", C_NE))
     ]
     ax.legend(
         handles=handles, labels=["overlaps", "neighbors"],
