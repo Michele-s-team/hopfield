@@ -315,10 +315,10 @@ def symbol_map(df, x, y, method, name, outdir):
     handles = [
         (Patch(facecolor=bg, edgecolor="none"),
          Line2D([], [], ls="", marker=m, ms=5, color=c, markeredgewidth=0))
-        for bg, m, c in ((BG_OV, "o", C_OV), (BG_NE, "s", C_NE))
+        for bg, m, c in ((BG_NE, "s", C_NE), (BG_OV, "o", C_OV))
     ]
     # légende centrée dans la rangée du bas
-    ax_leg.legend(handles=handles, labels=["overlaps", "neighbors"],
+    ax_leg.legend(handles=handles, labels=["neighbors", "overlaps"],
                   loc="center", ncol=2, frameon=False,
                   handlelength=1.6, handleheight=1.2, columnspacing=2.0,
                   borderaxespad=0)
