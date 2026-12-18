@@ -406,6 +406,27 @@ static vector<double> make_grid(double lo, double hi, double step) {
     return v;
 }
 
+static vector<double> make_decade_grid(double lo, double hi) {
+    vector<double> v;
+    for (int e = -4; e <= 1; ++e)
+        for (int m = 1; m <= 9; ++m) {
+            const double x = round(m * pow(10.0, e) * 1e9) / 1e9;
+            if (x >= lo - 1e-12 && x <= hi + 1e-12) v.push_back(x);
+        }
+    return v;  
+}
+
+static vector<double> make_mixed_grid(double lo, double hi) {
+    vector<double> v;
+    for (int e = -4; e <= -2; ++e)
+        for (int m = 1; m <= 9; ++m) {
+            const double x = round(m * pow(10.0, e) * 1e9) / 1e9;
+            if (x >= lo - 1e-12 && x <= hi + 1e-12) v.push_back(x);
+        }
+    for (double x : make_grid(0.1, hi, 0.05)) v.push_back(x);
+    return v;
+}
+
 // Methods, in the order of speedup.cpp
 enum K { K_INDEP = 0, K_SHARED = 1, K_BITS = 2, NK = 3 };
 static const char* kind_name[NK]   = {"nobits_indep", "nobits_shared", "bits"};
@@ -420,10 +441,12 @@ int main() {
     const string out_path = res_dir + "speedup_fine.csv";
 
     // Fine grid
+
+    const int P_min = 1, k_min = 1;   // à ajuster
     vector<int>    sizes        = {16, 20, 24, 28, 32};
-    vector<double> alpha_vals   = make_grid(0.05,  0.8, 0.05);
-    vector<double> rho_vals     = make_grid(0.05,  1.0, 0.05);
-    vector<double> temperatures = make_grid(0.05,  1.0, 0.05);
+    vector<double> alpha_vals = make_mixed_grid(0.001, 1.0);
+    vector<double> rho_vals   = make_mixed_grid(0.001, 1.0);
+    vector<double> temperatures = make_decade_grid(0.01, 10);
 
     // "Near the boundary": half-width of the window, in number of fine cells
     //   *_exact : beta present in the preliminary run (or nearest, out of range)
@@ -562,6 +585,8 @@ int main() {
         for (int j = 0; j < na; ++j){
             for (const Plan& pl : plans){
                 for (int i = 0; i < nr; ++i){
+                    if (int(round(N * alpha_vals[j])) < P_min) continue;
+                    if (int(round(N * rho_vals[i]))   < k_min) continue;
                     const int scaled_sw = static_cast<int>(std::round(base_sweeps * scale));
 
                     Job job;

@@ -100,9 +100,9 @@ void write_stats(ostream& o, const Stats& s) {
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
     vector<int>    sizes        = {16, 20, 24, 28, 32};
-    vector<double> alpha_vals   = {0.2, 0.4, 0.6, 0.8};
-    vector<double> temperatures = {0.05, 0.2, 0.4, 0.6, 0.8, 1};
-    vector<double> rho_vals     = {0.2, 0.4, 0.6, 0.8, 1};
+    vector<double> alpha_vals   = {0.001, 0.01, 0.1, 0.2, 0.4, 0.6, 0.8, 1.0};
+    vector<double> rho_vals     = {0.001, 0.01, 0.1, 0.2, 0.4, 0.6, 0.8, 1.0};
+    vector<double> temperatures = {0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1, 2, 5, 10};
 
     const int    L_min       = sizes.front();   // 16 -> N_min = 256
     const int    N_min       = L_min * L_min;
@@ -111,9 +111,9 @@ int main() {
 
     // Number of sweeps to benchmark
     const vector<int>  base_sweeps = {
+        1 << 7,
         1 << 8,
-        1 << 9,
-        1 << 10
+        1 << 9
     };
 
     const int    n_rep = 7;

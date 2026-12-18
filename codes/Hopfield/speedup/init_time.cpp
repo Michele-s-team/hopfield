@@ -104,16 +104,38 @@ static vector<double> make_grid(double lo, double hi, double step) {
     return v;
 }
 
+static vector<double> make_decade_grid(double lo, double hi) {
+    vector<double> v;
+    for (int e = -4; e <= 1; ++e)
+        for (int m = 1; m <= 9; ++m) {
+            const double x = round(m * pow(10.0, e) * 1e9) / 1e9;
+            if (x >= lo - 1e-12 && x <= hi + 1e-12) v.push_back(x);
+        }
+    return v;  
+}
+
+static vector<double> make_mixed_grid(double lo, double hi) {
+    vector<double> v;
+    for (int e = -4; e <= -2; ++e)
+        for (int m = 1; m <= 9; ++m) {
+            const double x = round(m * pow(10.0, e) * 1e9) / 1e9;
+            if (x >= lo - 1e-12 && x <= hi + 1e-12) v.push_back(x);
+        }
+    for (double x : make_grid(0.1, hi, 0.05)) v.push_back(x);
+    return v;
+}
+
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
+    const int P_min = 1, k_min = 1;   // à ajuster
     vector<int>    sizes        = {16, 20, 24, 28, 32};
-    vector<double> alpha_vals   = make_grid(0.05, 0.8, 0.05);
-    vector<double> rho_vals     = make_grid(0.05, 1.0, 0.05);
-    vector<double> temperatures = make_grid(0.05, 1.0, 0.05);
+    vector<double> alpha_vals = make_mixed_grid(0.001, 1.0);
+    vector<double> rho_vals   = make_mixed_grid(0.001, 1.0);
+    vector<double> temperatures = {1}; // no need for a loop on T as the init doesn't depend on it
 
     const int    N_sweeps = 0;
-    const int    n_rep = 3;
+    const int    n_rep = 9;
 
     const string out_path = "../../../results/Hopfield/speedup/init_times.csv";
 
@@ -121,15 +143,20 @@ int main() {
     vector<Job> jobs;
     int run = 0;
 
-    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
-        const int    L     = *it;
-        const int    N     = L * L;
+for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
+    const int L = *it;
+    const int N = L * L;
 
-        for (double alpha : alpha_vals)
-            for (double T : temperatures)
-                for (double rho : rho_vals)
-                        jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
+    for (double alpha : alpha_vals) {
+        if (int(round(N * alpha)) < P_min) continue;      // P trop petit pour cette taille
+        for (double T : temperatures) {
+            for (double rho : rho_vals) {
+                if (int(round(N * rho)) < k_min) continue; // k trop petit pour cette taille
+                jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
+            }
+        }
     }
+}
 
     const int nb_runs = jobs.size();
 
