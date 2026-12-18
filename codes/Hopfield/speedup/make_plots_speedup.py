@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Figures benchmark classic vs bitwise.
+Figures benchmark classic vs bitwise -- version "article scientifique".
 All computations use the MEDIAN times.
 
   1. 3 symbol grids per beta (alpha vs rho): fastest algorithm (overlaps = circle,
@@ -24,6 +24,15 @@ Speed-up = min(t_classic_overlaps, t_classic_neighbors)
          / min(t_bitwise_overlaps, t_bitwise_neighbors)
 (NaN ignored: if only one algorithm was measured, it is the best.)
 
+Conventions "article":
+  - figures are produced at their FINAL size (one column = 3.4 in = 86 mm),
+    so that 8 pt text stays 8 pt in the document. Include them WITHOUT rescaling
+    (\\includegraphics[width=\\columnwidth]{...}).
+  - vector PDF with embedded TrueType fonts (fonttype 42), no title
+    (the caption goes in the LaTeX), colour-blind-safe colours.
+  - layout handled by constrained layout (matplotlib >= 3.7); no bbox_inches="tight",
+    so the saved size is exactly the requested one.
+
 Usage:
   python make_plots.py [speedup_fine.csv]
 """
@@ -39,12 +48,18 @@ import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
 from matplotlib.colors import Normalize, ListedColormap
 from matplotlib.patches import Patch
-from matplotlib.transforms import offset_copy
 
 DEFAULT_CSV = "speedup_fine.csv"
 STAT = "median"
 AGG = "median"
 SWEEPS_PER_TIMING = 1    # nombre de sweeps couverts par un temps du CSV
+TIME_UNIT = ""           # ex. "ns" ou "ms" -> "time per sweep (ns)" ; "" = rien
+
+# ---- tailles (pouces) : adapter à la classe LaTeX utilisée -------------------
+COL_W = 3.4              # une colonne (APS/PRL/IOP ~ 3.4 in = 86 mm)
+DBL_W = 7.0              # pleine largeur (non utilisé par défaut)
+WRITE_PNG = False        # aperçu PNG en plus du PDF
+OVERWRITE = False         # regénérer aussi les figures déjà présentes (plot 1)
 
 MARKERS = ["o", "s", "D", "^", "v", "P", "X"]
 PRETTY = {
@@ -53,8 +68,11 @@ PRETTY = {
     "beta": r"$\beta$",
     "N": r"$N$",
 }
-C_OV, C_NE = "#2b5c8a", "#c8553d"          # symboles : bleu / terracotta
-BG_OV, BG_NE = "#dbe8f4", "#fbe3d6"        # fonds pastel correspondants
+# Palette Okabe-Ito (lisible par les daltoniens et en niveaux de gris)
+C_OV, C_NE = "#0072B2", "#B40101"         # symboles : bleu / vermillon
+BG_OV, BG_NE = "#d9e8f4", "#f9cfcf"       # fonds pastel correspondants
+C_LINE = "#0072B2"
+C_ALT = "#D55E00"
 KINDS = ("indep", "shared")
 
 
@@ -81,32 +99,52 @@ def set_style(use_tex=True):
 
     plt.rcParams.update({
         "text.usetex": use_tex,
+        "text.latex.preamble": r"\usepackage{amsmath}",
         "font.family": "serif",
         "font.serif": ["Computer Modern Roman"],
+        "mathtext.fontset": "cm",          # utilisé si usetex indisponible
         "axes.formatter.use_mathtext": True,
+        "axes.unicode_minus": False,
+
+        # tailles de texte : valeurs FINALES dans le document
+        "font.size": 8,
+        "axes.labelsize": 9,
+        "xtick.labelsize": 8,
+        "ytick.labelsize": 8,
+        "legend.fontsize": 7.5,
+
+        # ticks vers l'intérieur, des 4 côtés
         "xtick.direction": "in",
         "ytick.direction": "in",
         "xtick.top": True,
         "ytick.right": True,
-        "xtick.major.size": 5,
-        "ytick.major.size": 5,
-        "xtick.minor.size": 3,
-        "ytick.minor.size": 3,
-        "xtick.major.width": 0.8,
-        "ytick.major.width": 0.8,
+        "xtick.major.size": 3.5,
+        "ytick.major.size": 3.5,
+        "xtick.minor.size": 2,
+        "ytick.minor.size": 2,
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.minor.width": 0.5,
+        "ytick.minor.width": 0.5,
+        "xtick.major.pad": 2.5,
+        "ytick.major.pad": 2.5,
         "xtick.minor.visible": True,
         "ytick.minor.visible": True,
-        "axes.linewidth": 0.8,
+
+        "axes.linewidth": 0.6,
+        "axes.labelpad": 2,
+        "lines.linewidth": 1.0,
+        "lines.markersize": 3.5,
+
         "legend.frameon": False,
-        "legend.fontsize": 8,
-        "legend.handlelength": 2.0,
-        "legend.labelspacing": 0.3,
+        "legend.handlelength": 1.6,
+        "legend.labelspacing": 0.25,
         "legend.handletextpad": 0.5,
-        "font.size": 10,
-        "axes.labelsize": 11,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
-        "lines.linewidth": 1.2,
+        "legend.borderaxespad": 0.4,
+
+        # fichiers
+        "pdf.fonttype": 42,                # polices TrueType embarquées
+        "ps.fonttype": 42,
         "savefig.dpi": 300,
     })
 
@@ -125,13 +163,17 @@ def tag(**params):
     return "_".join(f"{k}{v:g}" for k, v in params.items())
 
 
+def new_fig(width, height):
+    return plt.subplots(figsize=(width, height), layout="constrained")
+
+
 def save(fig, outdir, name):
-    kw = dict(bbox_inches="tight", pad_inches=0.05)
-    fig.savefig(os.path.join(outdir, f"{name}.pdf"), **kw)
-    fig.savefig(os.path.join(outdir, f"{name}.png"), dpi=300, **kw)
+    fig.savefig(os.path.join(outdir, f"{name}.pdf"))
+    if WRITE_PNG:
+        fig.savefig(os.path.join(outdir, f"{name}.png"), dpi=300)
     folder = os.path.join(os.path.basename(os.path.dirname(outdir)),
                           os.path.basename(outdir))
-    print(f"  -> {folder}/{name}.pdf / .png")
+    print(f"  -> {folder}/{name}.pdf" + (" / .png" if WRITE_PNG else ""))
     plt.close(fig)
 
 
@@ -190,14 +232,22 @@ def cell_boundary(ax, cls, **kw):
     return drawn
 
 
-def grid_axes(ax, X, Y, x, y):
+def thin_labels(values, max_labels):
+    """Labels de ticks : on n'en garde qu'un sur `step` (le dernier est toujours gardé)
+    pour rester horizontaux et lisibles, plutôt que de les incliner."""
+    n = len(values)
+    step = int(np.ceil(n / max_labels)) if n > max_labels else 1
+    return [f"{v:g}" if (n - 1 - i) % step == 0 else "" for i, v in enumerate(values)]
+
+
+def grid_axes(ax, X, Y, x, y, max_x=9, max_y=10):
     nx, ny = len(X), len(Y)
     ax.set_xlim(-0.5, nx - 0.5)
     ax.set_ylim(-0.5, ny - 0.5)
     ax.set_xticks(np.arange(nx))
-    ax.set_xticklabels([f"{v:g}" for v in X], rotation=45 if nx > 12 else 0)
+    ax.set_xticklabels(thin_labels(X, max_x))
     ax.set_yticks(np.arange(ny))
-    ax.set_yticklabels([f"{v:g}" for v in Y])
+    ax.set_yticklabels(thin_labels(Y, max_y))
     ax.tick_params(axis="both", which="both", length=0)
     ax.minorticks_off()
     ax.set_xlabel(pretty(x))
@@ -227,10 +277,16 @@ def symbol_map(df, x, y, method, name, outdir):
     ov_wins = ov_ok & (~ne_ok | (T_ov <= T_ne))
     ne_wins = ne_ok & ~ov_wins
 
-    fig, ax = plt.subplots(
-        figsize=(np.clip(0.35 * nx + 3.0, 4.6, 8),
-                 np.clip(0.25 * ny + 2.2, 3.4, 6) + 0.4)
+    W = COL_W
+    H = float(np.clip(0.13 * ny + 1.0, 2.0, 3.6)) + 0.35   # +0.35 : légende
+    # deux rangées : la grille, puis une fine rangée vide qui accueille la légende
+    # (compatible avec matplotlib < 3.7, où loc="outside ..." n'existe pas)
+    LEG_H = 0.35
+    fig, (ax, ax_leg) = plt.subplots(
+        2, 1, figsize=(W, H), layout="constrained",
+        gridspec_kw={"height_ratios": [H - LEG_H, LEG_H]},
     )
+    ax_leg.axis("off")
 
     # fond pastel : 0 = overlaps, 1 = neighbors, vide = non mesuré
     cls = np.full(T_ov.shape, np.nan)
@@ -238,32 +294,34 @@ def symbol_map(df, x, y, method, name, outdir):
     ax.pcolormesh(
         np.arange(nx + 1) - 0.5, np.arange(ny + 1) - 0.5,
         np.ma.masked_invalid(cls), cmap=ListedColormap([BG_OV, BG_NE]),
-        vmin=0, vmax=1, edgecolors="white", linewidth=1.2, zorder=1,
+        vmin=0, vmax=1, edgecolors="white", linewidth=0.8, zorder=1,
     )
-    for mask, m, c, size in ((ov_wins, "o", C_OV, 34), (ne_wins, "s", C_NE, 28)):
+
+    # taille des symboles : proportionnelle à la taille d'une cellule (en points)
+    ax_w, ax_h = (W - 0.65) * 72, (H - 1.0) * 72
+    cell = min(ax_w / nx, ax_h / ny)
+    s_circle = float(np.clip((0.55 * cell) ** 2, 4, 45))
+    s_square = float(np.clip((0.45 * cell) ** 2, 3, 38))
+    for mask, m, c, size in ((ov_wins, "o", C_OV, s_circle),
+                             (ne_wins, "s", C_NE, s_square)):
         ii, jj = np.where(mask)
         ax.scatter(jj, ii, marker=m, s=size, color=c, linewidths=0, zorder=3)
 
     # frontière entre les deux régions
-    cell_boundary(ax, cls, color="0.2", lw=1.4, zorder=4)
+    cell_boundary(ax, cls, color="0.15", lw=1.0, zorder=4)
 
     grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y)
 
     handles = [
         (Patch(facecolor=bg, edgecolor="none"),
-         Line2D([], [], ls="", marker=m, ms=6, color=c, markeredgewidth=0))
+         Line2D([], [], ls="", marker=m, ms=5, color=c, markeredgewidth=0))
         for bg, m, c in ((BG_OV, "o", C_OV), (BG_NE, "s", C_NE))
     ]
-    ax.legend(
-        handles=handles, labels=["overlaps", "neighbors"],
-        loc="upper center", bbox_to_anchor=(0.5, 0), ncol=2,
-        # écart fixe sous l'axe, en points (augmenter vers -36 pour rapprocher)
-        bbox_transform=offset_copy(ax.transAxes, fig=fig, y=-39, units="points"),
-        borderaxespad=0,
-        frameon=False, fontsize=9, handlelength=1.6, handleheight=1.6,
-        columnspacing=2.0,
-    )
-    fig.tight_layout()
+    # légende centrée dans la rangée du bas
+    ax_leg.legend(handles=handles, labels=["overlaps", "neighbors"],
+                  loc="center", ncol=2, frameon=False,
+                  handlelength=1.6, handleheight=1.2, columnspacing=2.0,
+                  borderaxespad=0)
     save(fig, outdir, name)
 
 
@@ -284,35 +342,32 @@ def heatmap(df, x, y, zcol, name, label, outdir):
     ny, nx = Z.shape
     X, Y = piv.columns.values.astype(float), piv.index.values.astype(float)
 
-    fig, ax = plt.subplots(
-        figsize=(np.clip(0.35 * nx + 3.0, 4.6, 8),
-                 np.clip(0.25 * ny + 2.2, 3.4, 6))
-    )
+    fig, ax = new_fig(COL_W, float(np.clip(0.13 * ny + 1.0, 2.0, 3.4)))
     mesh = ax.pcolormesh(
         np.arange(nx), np.arange(ny), np.ma.masked_invalid(Z),
         shading="nearest", cmap="viridis", norm=Normalize(vmin, vmax),
-        edgecolors="face", linewidth=0.5,
+        edgecolors="face", linewidth=0.3, rasterized=True,
     )
     grid_axes(ax, X, Y, x, y)
 
     # boundary speed-up = 1 when the map straddles 1
     if vmin < 1 < vmax:
         above = np.where(np.isfinite(Z), Z >= 1, np.nan)
-        if cell_boundary(ax, above, color="black", lw=2.0, zorder=5):
-            ax.legend(handles=[Line2D([], [], color="black", lw=2.0,
+        if cell_boundary(ax, above, color="black", lw=1.4, zorder=5):
+            ax.legend(handles=[Line2D([], [], color="black", lw=1.4,
                                       label="speed-up $=1$")],
-                      loc="upper right", framealpha=0.9, edgecolor="0.7")
+                      loc="upper right", frameon=True, framealpha=0.9,
+                      edgecolor="0.7", fancybox=False, borderpad=0.3)
 
-    cb = fig.colorbar(mesh, ax=ax, shrink=0.92, pad=0.03, aspect=25)
-    cb.outline.set_linewidth(0.8)
+    cb = fig.colorbar(mesh, ax=ax, shrink=0.95, pad=0.02, aspect=25)
+    cb.outline.set_linewidth(0.6)
     ticks = np.linspace(vmin, vmax, 5)
     cb.set_ticks(ticks)
     cb.set_ticklabels([fmt_val(t) for t in ticks])
     cb.minorticks_off()
-    cb.ax.tick_params(direction="out", length=4, width=0.8, right=True, labelsize=9)
+    cb.ax.tick_params(direction="out", length=3, width=0.6, right=True)
     cb.set_label(label)
 
-    fig.tight_layout()
     save(fig, outdir, name)
 
 
@@ -328,19 +383,19 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
 
     n = len(groups)
     if cmap_name is None or n == 1:
-        palette = ["C0"] * n
+        palette = [C_LINE] * n
     else:
-        palette = plt.get_cmap(cmap_name)(np.linspace(0.1, 0.85, n))
+        palette = plt.get_cmap(cmap_name)(np.linspace(0.05, 0.85, n))
 
-    fig, ax = plt.subplots(figsize=(4, 3.2))
+    fig, ax = new_fig(COL_W, 0.78 * COL_W)
     for i, (lab, s) in enumerate(groups):
         c = s.groupby(x)[zcol].agg(AGG).sort_index()
         ax.plot(c.index, c.values, marker=MARKERS[i % len(MARKERS)],
-                markersize=4, color=palette[i], label=lab)
+                color=palette[i], label=lab or None)
 
     lo, hi = ax.get_ylim()
     if lo < 1 < hi:
-        ax.axhline(1.0, color="k", lw=0.6, ls=":", zorder=0)
+        ax.axhline(1.0, color="k", lw=0.5, ls=":", zorder=0)
 
     if x == "beta":
         ax.set_xscale("log")   # seul beta est en log, le speed-up reste linéaire
@@ -352,11 +407,9 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
-    ax.grid(True, which="major", alpha=0.25, linewidth=0.5)
     if n > 1:
-        ax.legend(framealpha=0.9, edgecolor="0.7", ncol=2 if n > 6 else 1)
+        ax.legend(loc="best", ncol=2 if n > 6 else 1)
 
-    fig.tight_layout()
     save(fig, outdir, name)
 
 
@@ -380,20 +433,24 @@ def nonneighbor_plot(df, method, N, alpha, beta, name, outdir):
     r2 = 1 - np.sum((t[fit] - a - b * x[fit]) ** 2) / np.sum((t[fit] - t[fit].mean()) ** 2)
     P = alpha * N
 
-    fig, ax = plt.subplots(figsize=(4, 3.2))
+    fig, ax = new_fig(COL_W, 0.78 * COL_W)
     xx = np.linspace(0, x.max(), 200)
-    ax.plot(xx, a + b * xx, color="0.3", lw=1.0, label=rf"linear fit, $R^2={r2:.3f}$")
-    ax.plot(x[fit], t[fit], ls="", marker="o", ms=4, color="C0", label="overlaps + non-neighbors")
+    ax.plot(xx, a + b * xx, color="0.3", lw=0.8, label=rf"linear fit, $R^2={r2:.3f}$")
+    ax.plot(x[fit], t[fit], ls="", marker="o", ms=3.5, color=C_LINE,
+            label="overlaps + non-neighbors")
     if (~fit).any():
-        ax.plot(x[~fit], t[~fit], ls="", marker="^", ms=5, color="C3", label="pure overlaps")
-    ax.axvline(P, color="0.4", lw=0.8, ls="--", label=r"$(1-\rho)N = P$")
+        ax.plot(x[~fit], t[~fit], ls="", marker="^", ms=4.5, color=C_ALT,
+                label="pure overlaps")
+    ax.axvline(P, color="0.4", lw=0.7, ls="--", label=r"$(1-\rho)N = P$")
     ax.set_xlim(left=-0.02 * x.max())
     ax.set_ylim(bottom=0)
+    ax.xaxis.set_minor_locator(ticker.AutoMinorLocator())
+    ax.yaxis.set_minor_locator(ticker.AutoMinorLocator())
     ax.set_xlabel(r"$(1-\rho)N$")
     lab = "Bitwise" if method == "bitwise" else f"Classic {method}"
-    ax.set_ylabel(f"{lab} time per sweep")
-    ax.legend()
-    fig.tight_layout()
+    unit = f" ({TIME_UNIT})" if TIME_UNIT else ""
+    ax.set_ylabel(f"{lab} time per sweep{unit}")
+    ax.legend(loc="upper left")
     save(fig, outdir, name)
 
     if a > 0:
@@ -488,9 +545,7 @@ def main():
         print(f"  {k}: {sorted(df[k].unique())}", file=sys.stderr)
 
     methods = ("bitwise",) + KINDS
-    speed_lab = {
-        k: rf"Speed-up vs classic {k}" for k in KINDS
-    }
+    speed_lab = {k: rf"Speed-up vs classic {k}" for k in KINDS}
 
     print("Figures:")
 
@@ -507,7 +562,8 @@ def main():
         for m in methods:
             name = f"best_algo_{m}_alpha_rho_{tag(N=N, beta=beta)}"
             path = os.path.join(best_dirs[m], name)
-            if os.path.exists(path + ".pdf") and os.path.exists(path + ".png"):
+            if (not OVERWRITE and os.path.exists(path + ".pdf")
+                    and os.path.exists(path + ".png")):
                 continue
             symbol_map(sub, "rho", "alpha", m, name, best_dirs[m])
 
