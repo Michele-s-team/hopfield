@@ -116,7 +116,7 @@ int main() {
         1 << 9
     };
 
-    const int    n_rep = 7;
+    const int    n_rep = 5;
 
     const string out_path = "../../../results/Hopfield/speedup/speedup.csv";
 
