@@ -373,7 +373,8 @@ for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
         #pragma omp critical(print_check)
         {
             if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution, all 6) | run " << job.run << " ===\n";
-            if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution, shared vs bits) | run " << job.run << " ===\n";
+            if (all_ok_after) cout << "=== IDENTICAL CONFIGS after evolution (shared RNG + bits agree; indep RNG nb = ov) | run " << job.run << " ===\n";
+    
         }
 
         #pragma omp critical(write_csv)
