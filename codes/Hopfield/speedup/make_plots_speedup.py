@@ -195,7 +195,7 @@ def grid_axes(ax, X, Y, x, y):
     ax.set_xlim(-0.5, nx - 0.5)
     ax.set_ylim(-0.5, ny - 0.5)
     ax.set_xticks(np.arange(nx))
-    ax.set_xticklabels([f"{v:g}" for v in X], rotation=45 if nx > 8 else 0)
+    ax.set_xticklabels([f"{v:g}" for v in X], rotation=45 if nx > 12 else 0)
     ax.set_yticks(np.arange(ny))
     ax.set_yticklabels([f"{v:g}" for v in Y])
     ax.tick_params(axis="both", which="both", length=0)
