@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "main.cpp",
+        "src/*.cpp",
+        "-llapack",
+        "-lgsl",
+        "-lgslcblas",
+        "-lm",
+        "-O3",
+        "-Wno-deprecated",
+        "-Iinclude",
+        "-I/usr/include/gsl",
+        "-Wall",
+        "-DHAVE_INLINE",
+        "-o",
+        "main"
+      ],
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}
