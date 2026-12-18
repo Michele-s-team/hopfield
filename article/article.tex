@@ -1,0 +1,113 @@
+\PassOptionsToPackage{pagewise}{lineno}
+\documentclass[%
+ reprint,
+ superscriptaddress,
+ amsmath,amssymb,
+ aps,
+ pre,
+ floatfix,
+]{revtex4-2}
+
+% --- Encoding and language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{xspace}
+\usepackage{xcolor}
+
+% --- Mathematics and symbols ---
+\usepackage{mathrsfs, stmaryrd}
+\usepackage{siunitx}
+\usepackage{bm}
+
+% --- Graphics and figures ---
+\usepackage{graphicx}
+\usepackage{subcaption}   % si problème avec revtex, utiliser \usepackage{subfig}
+\graphicspath{{pictures/}}
+\usepackage{flafter}             % pas de flottant avant son appel dans le texte
+\usepackage[section]{placeins}   % \FloatBarrier automatique à chaque \section
+\usepackage{float}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+
+% --- Tables ---
+\usepackage{booktabs}
+\usepackage{multirow, array, makecell}
+\usepackage{dcolumn}
+
+% --- Lists ---
+\usepackage{enumitem}
+
+% --- Algorithms and code ---
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing}
+
+% --- References (hyperref avant cleveref) ---
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{xr-hyper}
+
+\crefname{algocf}{algorithm}{algorithms}
+\Crefname{algocf}{Algorithm}{Algorithms}
+
+% --- Macros : annotations (à retirer avant soumission) ---
+\newcommand{\noteBastien}[1]{\textcolor{blue}{#1}}
+\newcommand{\noteMichele}[1]{\textcolor{red}{#1}}
+\newcommand{\noteDavid}[1]{\textcolor{green}{#1}}
+
+% --- Macros : code identifiers ---
+\newcommand{\UnsignedInt}{\texttt{UnsignedInt}\xspace}
+\newcommand{\UnsignedInts}{\texttt{UnsignedInts}\xspace}
+\newcommand{\BitSet}{\texttt{BitSet}\xspace}
+\newcommand{\BitSets}{\texttt{BitSets}\xspace}
+\newcommand{\Bits}{\texttt{Bits}\xspace}
+
+\externaldocument[S-]{supp_info}[supp_info.pdf]
+
+\begin{document}
+\modulolinenumbers[5]
+\linenumbers
+
+\title{When does multi-spin coding pay off for simulating sparse or dense spin glasses and Hopfield networks?}
+
+\author{Bastien Dumont}
+ \affiliation{Lifeware team - INRIA Saclay, Palaiseau, France}
+
+\author{David Lacoste}
+ \affiliation{Gulliver Laboratory, CNRS UMR 7083, ESPCI Paris, PSL Research University, Paris, France}
+
+\author{Michele Castellana}
+ \affiliation{Institut Curie, PSL Research University, CNRS UMR 168, Paris, France}
+
+\date{\today}
+
+\begin{abstract}
+The Hopfield model, introduced in its now-canonical form by J.J. Hopfield in 1982, laid the foundation for an understanding of neural networks, whether they are biological or artificial. In practice, such systems typically have a complex high-dimensional free energy landscape, and the dynamics of such systems is challenging to simulate computationally. For this reason, it is essential to optimize any algorithm used to simulate such systems. In this work, we implement a bitwise Metropolis algorithm and show that its implementation can efficiently sample 64 copies of a binary system. To benchmark the method, we test it with classical network models, such as the Ising model and the Edwards-Anderson model. Then we apply the method to the dense Hopfield network for which we design a specific version of the algorithm. While the method does not provide significant gain for the dense network, we find that it gives significant gain for the diluted network, which is more biologically plausible with a higher capacity per synapse.
+\end{abstract}
+%\keywords{Suggested keywords}%Use showkeys class option if keyword
+                              %display desired
+\maketitle
+
+%\tableofcontents
+\input{Intro}
+\input{Hopfield}
+\FloatBarrier
+\input{Method}
+\FloatBarrier
+\input{Results}
+\input{conclusion}
+\setlength{\bibsep}{2pt}
+\bibliographystyle{apsrev4-2}
+\bibliography{references}
+
+\end{document}

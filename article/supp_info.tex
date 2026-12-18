@@ -1,0 +1,127 @@
+\documentclass[%
+ %reprint,                 % retiré : l'en-tête d'origine n'utilisait pas reprint
+ superscriptaddress,
+ amsmath,amssymb,
+ aps,
+ pra,                      % pre -> pra (comme l'en-tête d'origine)
+ floatfix,
+]{revtex4-2}
+
+% --- Encoding and language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{microtype}
+\usepackage{xspace}
+\usepackage{xcolor}
+
+% --- Mathematics and symbols ---
+\usepackage{mathrsfs, stmaryrd}
+\usepackage{amsfonts}
+\usepackage{siunitx}
+\usepackage{bm}
+\DeclareMathOperator\arctanh{arctanh}
+
+% --- Graphics and figures ---
+\usepackage{graphicx}
+\usepackage{float}        % option [H]
+\usepackage{caption}
+\usepackage{subcaption}   % si problème avec revtex, utiliser \usepackage{subfig}
+\graphicspath{{pictures/}}
+\usepackage{placeins}     % pour \FloatBarrier
+
+\captionsetup[figure]{justification=raggedright, singlelinecheck=false, format=plain}
+\captionsetup[subfigure]{justification=centering}
+
+% --- Float placement ---
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.7}
+\setlength{\parskip}{0.5\baselineskip}
+
+% --- Tables ---
+\usepackage{booktabs}
+\usepackage{multirow, array, makecell}
+\usepackage{dcolumn}
+
+% --- Lists ---
+\usepackage{enumitem}
+
+% --- Algorithms and code ---
+\usepackage[ruled,vlined]{algorithm2e}
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing}
+
+% --- Text editing / review ---
+\usepackage[normalem]{ulem}
+\usepackage{lineno}
+
+% --- References (hyperref avant cleveref) ---
+\usepackage{xr-hyper}   % cross-references to the main article
+\usepackage{hyperref}
+\usepackage{cleveref}
+% Number Supplementary Material objects as S1, S2, ...
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\thealgocf}{S\arabic{algocf}}
+\crefname{algocf}{algorithm}{algorithms}
+\Crefname{algocf}{Algorithm}{Algorithms}
+
+% --- Macros : annotations (à retirer avant soumission) ---
+\newcommand{\note}[1]{\textcolor{blue}{#1}}
+\newcommand{\noteBastien}[1]{\textcolor{blue}{#1}}
+\newcommand{\noteMichele}[1]{\textcolor{red}{#1}}
+\newcommand{\noteDavid}[1]{\textcolor{green}{#1}}
+
+% --- Macros : code identifiers ---
+\newcommand{\UnsignedInt}{\texttt{UnsignedInt}\xspace}
+\newcommand{\UnsignedInts}{\texttt{UnsignedInts}\xspace}
+\newcommand{\BitSet}{\texttt{BitSet}\xspace}
+\newcommand{\BitSets}{\texttt{BitSets}\xspace}
+\newcommand{\Bits}{\texttt{Bits}\xspace}
+
+\externaldocument{article}
+
+\begin{document}
+
+\linenumbers
+
+\title{Supplementary Material for:\\When does multi-spin coding pay off for simulating sparse spin glasses or dense Hopfield networks?}
+
+\author{Bastien Dumont}
+ \affiliation{Aix-Marseille Universit\'e, Marseille, France}
+ \affiliation{Universit\'e Paris-Saclay, Orsay, France}
+
+\author{David Lacoste}
+ \affiliation{Gulliver Laboratory, CNRS UMR 7083, ESPCI Paris, PSL Research University, Paris, France}
+
+\author{Michele Castellana}
+ \affiliation{Institut Curie, PSL Research University, CNRS UMR 168, Paris, France}
+
+\date{\today}
+
+%\keywords{Suggested keywords}%Use showkeys class option if keyword
+                              %display desired
+\maketitle
+This document contains additional information to the main paper. The content is summarized in the table of contents below.
+
+\tableofcontents
+\input{supp_info_method}
+\FloatBarrier
+\input{Ising}
+\FloatBarrier
+\input{Spinglass}
+\FloatBarrier
+\input{supp_info_hopfield}
+\FloatBarrier
+\bibliographystyle{apsrev4-2}
+\bibliography{references}
+
+\end{document}

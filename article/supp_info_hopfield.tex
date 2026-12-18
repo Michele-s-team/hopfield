@@ -1,0 +1,411 @@
+\section{The Hopfield model}
+
+\subsection{Naive implementation}
+A first naive implementation would be to unfold $G_{ki}$ into its pattern components in order to deal with \Bits only objects. The flip condition would then be:
+
+\begin{equation}
+ q\geq \sum_{i \in \partial k}\sum_{\mu=1}^{p}\xi_k^\mu \xi_i^\mu S_k S_i.
+\end{equation}
+As seen in the previous sections, the product $\xi_k^\mu \xi_i^\mu S_k S_i$ can simply be expressed from  $X_k^\mu \odot X_i^\mu \odot B_k \odot B_i$, where $X_k^\mu$ is the boolean variable associated with $\xi_k^\mu$. This method presents the advantage to not require too much memory allocation to store the couplings $G_{ki}$ as they are not stored before the evolution but computed on the fly in the hot loop.
+However, it requires summing over the patterns, thus introducing  an additional complexity of $\mathcal{O}(p)=\mathcal{O}(\alpha N)$ per spin update, which is done $N \cdot N_\text{sweeps}$ times. This would result in a significant loss of performance.
+
+\subsection{Calculations - neighbor implementation}
+Remembering that $S_i$ is actually an array containing $64$ replicas of the same spin, we write $S_i = -1 + 2B_i$, with $B_i$ a \Bits. The sum hence becomes:
+\begin{align*}
+  S_k S_i&= (-1+2B_k)(-1+2B_i)\\
+                          &= 1-2 (B_k+B_i) +4 B_k.B_i,
+\end{align*}
+We show in Table~\ref{S-tab:XNOR} that this term can be re-written using the XNOR logical operator:
+$ S_k S_i= 2 C_{k1} -1 $, with , $C_{ki}={B_k \odot B_i}$ where $\odot$ denotes the bitwise XNOR operation applied to the corresponding bits of each \Bits. The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation. We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
+\begin{align*}
+    \sum_{i \in \partial k} G_{ki} S_i S_k &= \sum_{i \in \partial k}(\tilde{G}_{ki}-p)(2C_{ik}-1)\\
+    &= -\sum_{i \in \partial k} \tilde{G}_{ki} + 2\sum_{i \in \partial k}
+     C_{ik}(\tilde{G}_{ki}-p) + n_k p,
+\end{align*}
+with $n_k = |\partial k|$ the degree of spin $k$.
+The bitwise flip test is then:
+\begin{equation}
+   q+ \sum_{i \in \partial k} \tilde{G}_{ki} + 2p\sum_{i \in \partial k} C_{ki} \geq  pn_k+
+    2\sum_{i \in \partial k} C_{ki} \wedge \tilde{G}_{ki}
+    \label{eq:flip_condition_hopfield_bitwise}
+\end{equation}
+where $C_{ki} \wedge \tilde{G}_{ki}$ denotes the bitwise AND between $C_{ki}$ and every \Bits composing the \UnsignedInt $\tilde{G}_{ki}$:
+\begin{equation*}
+  \left(C_{ki} \wedge \tilde{G}_{ki}\right)_l = C_{ki} \wedge \left(\tilde{G}_{ki}\right)_l,
+\end{equation*}
+where $l$ denotes the $l$-th \Bits of $\tilde{G}_{ki}$ (associated with the power $2^l$).
+This amounts to setting to 0 the columns of $\tilde{G}_{ki}$ (i.e. the replicas) where $C_{ki}$ is zero, leaving the other ones untouched.
+This method thus requires the creation of several \UnsignedInt objects, whose sizes are fixed throughout the evolution of the system.
+Also, $\tilde{G}_{ki}$ is simply determined by the pattern initialization of the system and does not depend on the spin configuration.
+It can thus be computed once before letting the system evolve, saving significant computation time.
+\subsection{Calculations - overlap implementation}
+\begin{align*}
+    S_kh_k &=
+    \sum_{i \in \partial k} G_{ki} S_i S_k \\
+    &= \sum_{\mu=1}^p \xi_k^\mu  S_k \left(M^\mu - \sum_{\substack{i \in \overline{\partial k}}}\xi_i^\mu S_i - \xi_k^\mu S_k \right)\\
+    &= \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu -  \sum_{\mu=1}^p \sum_{\substack{i \in \overline{\partial k}}} \xi_k^\mu \xi_i^\mu S_k S_i - \sum_{\mu=1}^p \left(\xi_k^\mu S_k \right) ^2,
+\end{align*}
+with $\overline{\partial k} = \{1,\dots,N\} \setminus (\partial k \cup \{k\})$ the set of non-neighbors of the spin $k$.
+The second sum is simply the sum $G_{ki} S_i S_k$ over the non-neighbors of $k$. Each term of the last sum is equal to 1. The flip condition is thus:
+\begin{equation}
+ q+p  \geq \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu - \sum_{\substack{i \in \overline{\partial k}}} G_{ki} S_i S_k.
+\end{equation}
+The bitwise implementation of this condition requires that all quantities are positive. We thus define the shifted extensive overlaps
+$ \tilde{M}^\mu = M^\mu + N$, $\tilde{M}^\mu \in[0, 2N]$. Then, writing $S_k \xi_k^\mu = 2 C_k^\mu -1$ with $C_k^\mu = B_k \odot X_k^\mu$, $X_k^\mu $ being the binary counterpart of $\xi_k^\mu$,
+\begin{align*}
+    \sum_{\mu=1}^p &\xi_k^\mu S_k M^\mu = \sum_{\mu=1}^p \xi_k^\mu S_k (\tilde{M}^\mu - N)\\
+    &= - N \sum_{\mu=1}^p \left(2C_k^\mu - 1 \right) + \sum_{\mu=1}^p \left(2 C_k^\mu-1\right) \tilde{M}^\mu\\
+    &= Np - 2N \sum_{\mu=1}^p C_k^\mu + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu- \sum_{\mu=1}^p \tilde{M}^\mu.
+\end{align*}
+
+Using the previous decomposition of $G_{ki} S_i S_k$:
+\begin{equation*}
+    \sum_{\substack{i \in \overline{\partial k}}} G_{ki} S_i S_k= -
+    \sum_{\substack{i \in \overline{\partial k}}} \tilde{G}_{ki} +
+  2 \sum_{\substack{i \in \overline{\partial k}}} C_{ik} \wedge \tilde{G}_{ki} - 2p
+    \sum_{\substack{i \in \overline{\partial k}}} C_{ik}
+    +(N-n_k-1)p.
+\end{equation*}
+The overall bitwise flip condition is thus:
+\begin{equation}
+   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu +   2 \sum_{\substack{i \in \overline{\partial k}}} C_{ik} \wedge \tilde{G}_{ki} \geq  p n_k + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu +\sum_{\substack{i \in \overline{\partial k}}} \tilde{G}_{ki} + 2p \sum_{\substack{i \in \overline{\partial k}}} C_{ik}.
+    \label{eq:bitwise_flip_overlap}
+\end{equation}
+
+In the case of a fully-connected network, the flip condition \eqref{eq:bitwise_flip_overlap} becomes:
+\begin{equation}
+   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu \geq p (N-1) + 2 \sum_{\mu=1}^p C_k^\mu \wedge \tilde{M}^\mu,
+    \label{eq:bitwise_flip_overlap_FC}
+\end{equation}
+and no summation over the non-neighbors is required.
+The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped:
+$\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \geq \alpha + 1/2$, with $\rho$ the density of the network.
+\subsection{Probability of the escape condition}
+\label{sec:escape}
+With $q=\lfloor \theta \rfloor$ and $\theta \sim \mathcal{E}(\beta \kappa)$, and since $\Delta_k^\text{esc}$ is an integer, the escape probability is $P(q \geq \Delta_k^\text{esc}) = P(\theta \geq \Delta_k^\text{esc}) = e^{-\beta \kappa \Delta_k^\text{esc}}$, with $\kappa = 2/N$ in the case of the Hopfield model.
+For independent random patterns, each coupling $G_{ki}=\sum_{\mu=1}^{p}\xi_k^\mu \xi_i^\mu$ is a sum of $p$ independent $\pm 1$ variables, and the couplings $G_{ki}$ of the different neighbors $i$ of $k$ are independent. The mean absolute value of such a sum is known exactly,
+\begin{equation}
+    \mathbb{E}\,|G_{ki}| = \frac{p}{2^{p-1}}\binom{p-1}{\lfloor (p-1)/2 \rfloor} \underset{p \gg 1}{\simeq} \sqrt{\frac{2p}{\pi}},
+\end{equation}
+and its variance is $p-\left(\mathbb{E}\,|G_{ki}|\right)^2 \simeq p\,(1-2/\pi)$. In each replica $r$, the sum $\sum_{i \in \partial k}|G_{ki}^{(r)}|$ therefore has mean $d_k\,\mathbb{E}|G_{ki}|$, with $d_k$ the degree of spin $k$, and fluctuations of order $\sqrt{d_k\, p}$. Taking the maximum over the $n_\text{bits}$ independent replicas shifts it by at most a few standard deviations, of order $\sqrt{2 \ln n_\text{bits}}\,\sqrt{d_k\, p\,(1-2/\pi)}$. This is a relative correction of order $\sqrt{\ln (n_\text{bits})/d_k}$, i.e. $\mathcal{O}(1/\sqrt{d_k})$ at fixed $n_\text{bits}$. To leading order, the escape threshold $\Delta_k^\text{esc}=\max_r \Bigl(\sum_{i \in \partial k}\bigl|G_{ki}^{(r)}\bigr|\Bigr)$ is thus
+\begin{equation}
+    \Delta_k^\text{esc} \simeq d_k \sqrt{\frac{2p}{\pi}}.
+\end{equation}
+With $p=\alpha N$ the number of stored patterns, this leads to the escape probability approximation:
+\begin{equation}
+    P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{d_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
+\end{equation}
+\FloatBarrier
+\subsection{Neighbors-based implementation of the Metropolis algorithm}
+In \ref{alg:Hopfield_bitwise_neighbors}, $\mathrm{LHS}$ and $\mathrm{RHS}$ refer to the left and right-hand sides of eq~\eqref{eq:flip_condition_hopfield_bitwise}.
+\begin{algorithm}[htbp]
+\DontPrintSemicolon
+\caption{Bitwise Hopfield Metropolis}
+\label{alg:Hopfield_bitwise_neighbors}
+
+\KwIn{Bit-replicated spins $\{B_i\}$, couplings $\texttt{Couplings}$, neighbor lists $\partial i$, number of patterns $p$}
+\KwOut{Updated spin configurations $\{B_i\}$}
+
+\BlankLine
+\textbf{Preallocated variables:}
+$\mathtt{Bits}\ c_{ij},\ \mathtt{mask}$\;
+$\mathtt{UnsignedInt}\ \Sigma_c,\ \Sigma_{cg},\ \Sigma_g,\ \mathrm{LHS},\ \mathrm{RHS},\ tmp$\;
+
+\BlankLine
+
+\For{$i=1$ \KwTo $N$}{
+    $\Sigma_g(i)\leftarrow 0$\;
+    \For{$j\in\partial i$}{
+        $\Sigma_g(i)\mathrel{+}=G_{ij}$
+    }
+}
+\tcp*{Precompute coupling sums}
+
+\BlankLine
+
+\For{$\mathrm{sweep}=1$ \KwTo $N_{\mathrm{sweeps}}$}{
+    \For{$\mathrm{step}=1$ \KwTo $N$}{
+
+        Draw a random neuron $i$\;
+
+        Draw $q$ with $\theta \sim \mathcal{E}(2\beta/N)$\;
+
+        \eIf{$q \geq  \Delta_k^\text{esc}$}{
+            $B_i\leftarrow\neg B_i$
+            \tcp*{Unconditional flip}
+        }{
+
+            $\Sigma_c\leftarrow0$\;
+            $\Sigma_{cg}\leftarrow0$\;
+
+            \For{$j\in\partial i$}{
+
+                $c_{ij}\leftarrow B_i\odot B_j$
+                \tcp*{Replica-wise agreement}
+
+                $\Sigma_c\mathrel{+}=c_{ij}$\;
+
+                $tmp\leftarrow G_{ij}$\;
+
+                $tmp\leftarrow tmp\wedge c_{ij}$\;
+
+                $\Sigma_{cg}\mathrel{+}=tmp$\;
+            }
+
+            $\mathrm{RHS}\leftarrow p\,n_i+2\,\Sigma_{cg}$\;
+
+            $\mathrm{LHS}\leftarrow \Sigma_g(i)+r+2P\,\Sigma_c$\;
+
+            $\mathtt{mask}\leftarrow(\mathrm{RHS}\le\mathrm{LHS})$
+            \tcp*{Replica-wise acceptance test}
+
+            $B_i\leftarrow B_i\oplus\mathtt{mask}$\;
+        }
+    }
+}
+\end{algorithm}
+\FloatBarrier
+\subsection{Overlaps-based implementation}
+\begin{algorithm}[H]
+\nolinenumbers
+\DontPrintSemicolon
+\caption{Bitwise Hopfield Metropolis using shifted overlaps}
+\label{alg:Hopfield_bitwise_overlaps}
+
+\KwIn{Bit-replicated spins $\{B_i\}$, patterns $\{X_i^\mu\}$, shifted overlaps $\{\tilde{M}^\mu\}$, shifted couplings $\{\tilde{G}_{ij}\}$, neighbor lists $\partial i$, number of patterns $p$}
+\KwOut{Updated spin configurations $\{B_i\}$}
+
+\BlankLine
+
+\textbf{Preallocated variables:}
+
+$\mathtt{Bits}\ C_{ij},\ C_i^\mu,\ \mathtt{mask}$\;
+
+$\mathtt{UnsignedInt}\
+\Sigma_C,\
+\Sigma_{CM},\
+\Sigma_{CG},\
+\Sigma_M,\
+\mathrm{LHS},\
+\mathrm{RHS}$\;
+
+\BlankLine
+
+\For{$\mu=1$ \KwTo $p$}{
+    $\Sigma_M\leftarrow\Sigma_M+\tilde{M}^\mu$
+}
+\tcp*{Precompute shifted overlap sum}
+
+\BlankLine
+
+\For{$i=1$ \KwTo $N$}{
+    $\Sigma_G(i)\leftarrow0$\;
+    \For{$j\notin\partial i,\ j\neq i$}{
+        $\Sigma_G(i)\leftarrow\Sigma_G(i)+\tilde{G}_{ij}$
+    }
+}
+\tcp*{Precompute shifted non-neighbor coupling sums}
+
+\BlankLine
+
+\For{$\mathrm{sweep}=1$ \KwTo $N_{\mathrm{sweeps}}$}{
+
+\For{$\mathrm{step}=1$ \KwTo $N$}{
+
+    Draw random neuron $k$\;
+
+    Draw $q$ with $\theta\sim\mathcal{E}(2\beta/N)$\;\;
+
+
+    \eIf{$q \geq p n_k$}{
+
+        \For{$\mu=1$ \KwTo $p$}{
+
+            $C_k^\mu\leftarrow B_k\odot X_k^\mu$\;
+
+            $\tilde{M}^{\mu}
+            \leftarrow
+            \tilde{M}^{\mu}
+            +2-4C_k^\mu$\;
+        }
+        $\Sigma_M
+        \leftarrow
+        \Sigma_M
+        + 2p
+        - 4\sum_{\mu=1}^{p} C_k^\mu$
+        \tcp*{Update shifted overlaps}
+        $B_k\leftarrow\neg B_k$\;\;
+
+    }{
+
+        $\Sigma_C\leftarrow0$\;
+
+        $\Sigma_{CG}\leftarrow0$\;
+
+
+        \For{$i\notin\partial k,\ i\neq k$}{
+
+            $C_{ik}\leftarrow B_i\odot B_k$\;
+
+            $\Sigma_C\leftarrow\Sigma_C+C_{ik}$\;
+
+            $\Sigma_{CG}
+            \leftarrow
+            \Sigma_{CG}
+            +C_{ik}\wedge\tilde{G}_{ki}$
+        }
+
+
+        $\Sigma_{CM}\leftarrow0$\;
+
+        \For{$\mu=1$ \KwTo $p$}{
+
+            $C_k^\mu\leftarrow B_k\odot X_k^\mu$\;
+
+            $\Sigma_{CM}
+            \leftarrow
+            \Sigma_{CM}
+            +C_k^\mu\wedge\tilde{M}^\mu$
+        }
+
+
+        $\mathrm{LHS}
+        \leftarrow
+        q
+        +2N\Sigma_C
+        +\Sigma_M
+        +2\Sigma_{CG}$\;
+
+
+        $\mathrm{RHS}
+        \leftarrow
+        p n_k
+        +2\Sigma_{CM}
+        +\Sigma_G(k)
+        +2p\Sigma_C$\;
+
+
+        $\mathtt{mask}
+        \leftarrow
+        (\mathrm{RHS}\leq\mathrm{LHS})$
+        \tcp*{Bitwise evaluation of Eq.~\eqref{eq:bitwise_flip_overlap}}
+
+
+        \For{$\mu=1$ \KwTo $p$}{
+
+            $C_k^\mu
+            \leftarrow
+            C_k^\mu\wedge\mathtt{mask}$\;
+
+            $\tilde{M}^{\mu}
+            \leftarrow
+            \tilde{M}^{\mu}
+            +2\mathtt{mask}
+            -4C_k^\mu$
+        }
+        $\Sigma_M \leftarrow \Sigma_M
+        + 2P\mathtt{mask}
+        - 4\sum_{\mu=1}^{p}C_k^\mu\mathtt{mask}$\;
+
+        $B_k
+        \leftarrow
+        B_k\oplus\mathtt{mask}$\;
+    }
+}
+}
+\end{algorithm}
+\linenumbers
+
+\FloatBarrier
+\subsection{Computation of the boundary}
+\label{subsec:boundary}
+The boundary between the performance regimes of the two algorithms is given by the mean computational cost of a spin update.
+For large systems, this choice of algorithm is crucial to save important computation time. Looking at the algorithms \ref{alg:Hopfield_bitwise_neighbors}, \ref{alg:Hopfield_bitwise_overlaps} and the code's structure \cite{hopfield_code},
+one can obtain the following condition for the overlaps-based algorithm to be more efficient than the neighbors-based one in sufficiently large systems (see subsection~\ref{S-subsec:boundary}):
+
+\begin{equation}
+    2\rho \gtrsim 1 + \frac{\alpha}{c_1}
+    \left[
+        \frac{P_\text{esc}}{1-P_\text{esc}}\,c_0
+        + c_0 + c_2
+    \right].
+\end{equation}
+Where $P_\text{esc}(\alpha, \beta, \rho, N)$ denotes the mean escape probability across all spin updates, identical for both algorithms, while the $c_i$ represent the typical
+computational cost of a single scan trough each considered loop. The cost $c_0$ is of the order of the unit, while $c_1\sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}.
+The cost $c_0$ is adjusted by hand to fit the observed boundary.
+For sufficiently large systems ($N \sim 10^3$), the tight escape condition is often expensive to compute while the escape probability is low, we thus use the large threshold, yielding
+$P_\text{esc}(\alpha, \beta, \rho, N)=e^{-2 \beta \alpha \rho \left(N-1\right)}$.
+In the large N limit, this condition becomes,
+\begin{equation}
+2\rho \gtrsim 1 + \alpha,
+\end{equation}
+with $c_2/c_1 \sim 1 - \log_2(\alpha)/ \log_2(N)$.
+\nolinenumbers
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[htbp]{\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta0.2.pdf}
+  \caption{$\beta = 0.2$}
+  \label{fig:best_algo_bits_lowbeta}
+\end{subfigure}
+
+\vspace{1em}
+
+\begin{subfigure}[htbp]{\columnwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ratio_loop_bits_alpha_rho_beta10.pdf}
+  \caption{$\beta = 10$}
+  \label{fig:best_algo_bits_highbeta}
+\end{subfigure}
+\caption{\noteBastien{frontière entre les deux régimes de performances des deux méthodes, et l'approximation obtenue, à faible $\beta$ (a) et à $\beta$ élevé (b)}}
+\label{fig:best_algo_bits}
+\end{figure}
+\linenumbers
+
+The boundary between the regions of performance of the two algorithm is given by the mean cost of spin update. With $P_\text{esc}(\alpha, \beta, \rho, N)$ the mean escape probability across all spin updates (identical in both algorithm), the cost of an update in the neighbors-based algorithm is \noteBastien{ref à l'algo}:
+\begin{equation*}
+  C_\text{neighbors} = P_\text{esc}\,c_4 + \left(1- P_\text{esc}\right)\langle n_k \rangle\,c_1,
+\end{equation*}
+with $\langle n_k \rangle = \rho\,(N-1)$ the mean degree, $c_4$ the cost of a bit-sliced flip and $c_1$ the typical cost of a scan through the neighbors loop. For large systems, where the choice of the algorithm is crucial to save important computation time:
+\begin{equation}
+  C_\text{neighbors} \approx P_\text{esc}\,c_4 + \left(1- P_\text{esc}\right)\,\rho\,N\,c_1.
+\end{equation}
+On the other hand the cost of an update for the overlap algorithm is:
+\begin{equation*}
+  C_\text{overlaps} = P_\text{esc}\,p\,c_0
+                     + \left(1- P_\text{esc}\right)\big[\left(N-\langle n_k \rangle-1\right)c_3+p\left(c_0+c_2\right)\big],
+\end{equation*}
+which can be approximated as:
+\begin{equation}
+C_\text{overlaps} \approx P_\text{esc}\,\alpha\,N\,c_0
+                    + \left(1- P_\text{esc}\right)\big[ N\left(1-\rho\right)c_3+\alpha N \left(c_0+c_2\right)\big]
+\end{equation}
+The frontier is given by $C_\text{neighbors} \geq C_\text{overlaps}$, yielding:
+\begin{equation*}
+P_\text{esc}\,\frac{c_4}{N} + \left(1- P_\text{esc} \right)\,\rho\,c_1 \geq P_\text{esc}\,\alpha\,c_0 + \left(1- P_\text{esc}\right)\big[\left(1-\rho\right)c_3+\alpha \left(c_0+c_2\right)\big],
+\end{equation*}
+The cost $c_0$ and $c_4$ are of the order of the unit, $c_1$ and $c_3$ can be approximated as $c_1 \approx c_3 \sim \log_2(P)$ and $c_2 \sim \log_2(N)$ \cite{hopfield_code}, the condition can thus be simplified:
+\begin{equation}
+\rho\,\left(c_1+ c_3 \right) \gtrsim
+\frac{P_\text{esc}}{1- P_\text{esc}}\,\alpha\,c_0
++c_3+\alpha \left(c_0+c_2\right),
+\end{equation}
+and with $c_1=c_3$:
+\begin{equation}
+    2\rho \gtrsim 1 + \frac{\alpha}{c_1}
+    \left[
+        \frac{P_\text{esc}}{1-P_\text{esc}}\,c_0
+        + c_0 + c_2
+    \right].
+\end{equation}
+\subsection{Evolution of the maximum overlap of all replicas}
+We show in \Cref{fig:mu_star_all_replica} the evolution of the maximum overlap $m^*$ of each of the $n_\text{bits}$ replicas, for a network of $N=1024$ neurons at $\beta=5$ and storage load $\alpha=0.03$, initialized from random states.
+\nolinenumbers
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{mu_star_all_runs_N1024_beta=5.0_alpha0.030.pdf}
+\caption{Evolution of the maximum overlap of each replica for $\alpha=0.03$.}
+\label{fig:mu_star_all_replica}
+\end{figure}
+\linenumbers
