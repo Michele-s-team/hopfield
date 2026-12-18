@@ -4,20 +4,37 @@
 \label{subsec:independence}
 Because all replicas share the same sequence of random numbers, their evolutions are not independent a priori. This problem already arises for the Ising model: even with independent random initial conditions, the replicas are updated with the same random numbers, which may correlate them.
 
-To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision.
+To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision. \noteBastien{le test proposé par mail diverge pour ising car les réalisations sont correlées}
+
 \nolinenumbers
-\begin{figure}[htpb]
+\begin{figure}[H]
 \centering
 \includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N4096.pdf}
-\caption{Phase diagram of the Ising 2D model obtained from $R=50$ independent simulations of $n_\text{bits}$ replicas each. The red curves corresponds to the independent replicas reference and the blue one is obtained with the bitwise arithmetic, where the RNG is shared among replicas. The difference (right axis) is expressed in unit of $\sigma_\Delta$, the uncertainty on the difference.}
+\caption{Phase diagram of the Ising 2D model obtained from $R=50$ independent simulations of $n_\text{bits}$ replicas each, obtained from both the independent replicas reference and the bitwise arithmetic, where the RNG is shared among replicas. The difference (right axis) is expressed in unit of $\sigma_\Delta$, the uncertainty on the difference.}
 \label{fig:phase_diagram_ising}
 \end{figure}
 \linenumbers
 
-\noteBastien{le test proposé par mail diverge pour ising car les réalisations sont correlées}
 In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
+\nolinenumbers
+\begin{figure}[htpb]
+\centering
+\includegraphics[width=\columnwidth]{rho_am_vs_alpha_beta20_N100}
+\caption{\noteBastien{PLACEHOLDER, cleaner fig soon}. Estimated mean correlation $\rho$ between the $n_\text{bits}$ bitwise replicas as a function of the load $\alpha$, for a Hopfield network of $N = 32\times32$ spins. $\rho$ is obtained from the ratio $V/V_0$ of the observed variance of the replica-averaged $m^*$ to the variance expected for independent replicas, using $R=50$ independent runs per point. The estimated mean correlation obtained in the case of the independent replicas is shown as a reference.}
+\label{fig:rho_indep_hopfield}
+\end{figure}
+\linenumbers
 \FloatBarrier
 \subsection{Performance test - Comparison of the two algorithms}
+
+\nolinenumbers
+\begin{figure}[htbp]
+\centering
+
+\includegraphics[width=\columnwidth]{best_algo_bitwise_alpha_rho_N1024_beta2.pdf}
+\caption{Best method chart for $N = 32 \times 32$ and $\beta = 2$ obtained from the median measured time of the Metropolis loop of both algorithms. As expected, the overlap algorithm is more efficient in the high density, low capacity regime.}
+\end{figure}
+\linenumbers
 
 \FloatBarrier
 \subsection{Performance test - Speedup}
@@ -38,7 +55,7 @@ In the case of the Hopfield model, each replica stores its own set of random pat
 \centering
 
 \includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_N.pdf}
-\caption{PLACEHOLDER}
+\caption{speedup en fonction de $\beta$ pour plusieurs N, à $\alpha$ et $\rho$ fixés}
 \label{fig:speedup_beta_N}
 \end{figure}
 \linenumbers
@@ -47,8 +64,8 @@ In the case of the Hopfield model, each replica stores its own set of random pat
 \begin{figure}[htbp]
 \centering
 
-\includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_alpha.pdf}
-\caption{\noteBastien{PLACEHOLDER même graphique que \cref{fig:speedup_beta_alpha} mais en fonction de $\rho$, pour un $\beta$ fixé}}
+\includegraphics[width=\columnwidth]{speedup_vs_rho_alphas_indep_N1024_beta1.pdf}
+\caption{speedup en fonction de $\rho$ pour plusieurs $\alpha$, à N et $\beta$ fixés}
 \label{fig:speedup_rho_alpha}
 \end{figure}
 \linenumbers
