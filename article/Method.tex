@@ -1,5 +1,7 @@
-\section{Method}
-
+\section{Method}\label{sec:method}
+\subsection{The Metropolis algorithm}
+In order to make the models evolve in time, we use the Metropolis algorithm \cite{Metropolis1953}: at each step, a randomly chosen spin $S_k$ is flipped with probability $\min\left(1, e^{-\beta \Delta E_k}\right)$, where $\Delta E_k$ is the energy change upon flipping it and $\beta$ the inverse temperature, and one sweep consists of $N$ such single-spin flip attempts ($N$ being the number of spins), repeated over $N_\text{sweeps}$ sweeps.
+This algorithm however becomes computationally demanding when one attempts to sample a large number of configurations. This situation occurs, for example, when looking for rare samples in the dynamics, or sampling many different initial conditions. We thus need to find way of optimizing the implementation of the algorithm.
 \subsection{First optimization: the bitwise arithmetic}
 The first optimization in the implementation of the Metropolis algorithm is the use of bitwise arithmetic. The main idea is to leverage the boolean representation as stored in our computers. The typical object that we manipulate is called \Bits: it is a collection of $n_\text{bits}=64$ boolean variables. In that way, we have the possibility to simulate $64$ evolutions of the same variable in parallel.
 \nolinenumbers
@@ -42,7 +44,7 @@ The first optimization in the implementation of the Metropolis algorithm is the 
 \linenumbers
 This structure is very convenient to represent binary variable such as the spins of the system. The boolean representation $b^k \in \{0,1\}$ of a spin $s^k \in \{-1,+1\}$ is given by $b^k = (s^k+1)/2$. In that way, we are able to implement several replicas of the full spin system in a set of \Bits $\{S_i\}$, each encoding the replicas of the associated spin, as shown in Figure~\ref{fig:spins_Bits}.
 \nolinenumbers
-\begin{figure}[b]
+\begin{figure}[htbp]
 \centering
 \def\svgwidth{0.6\linewidth}
 \input{pictures/spins_Bits.pdf_tex}
@@ -52,8 +54,7 @@ This structure is very convenient to represent binary variable such as the spins
 \linenumbers
 Storing all replicas in a single \Bits object allows us to manipulate and update them simultaneously using a single bitwise operator. This is an instance of SWAR (SIMD Within A Register) parallelism, where SIMD stands for Single Instruction, Multiple Data: all 64 replicas are updated by a single bitwise instruction. The restriction to $n_\text{bits} = 64$ reflects the native word size of modern 64-bit CPUs \cite{intel2023sdm}. This could in principle be extended to 512 bits using AVX-512 SIMD instructions, at the cost of introducing a new register type in the implementation.\\
 
-
-Now that we know how to conveniently handle binary variables such as spins, we need to employ the same formalism to represent integer, such as the sum $\Delta E_k$. This is done using a \BitSet, which is a collection of \Bits. When each \Bits is associated with a power of 2, the \BitSet represent a collection of $n_\text{bits}$ unsigned integers and the \BitSet is called \UnsignedInt. We show an example of \UnsignedInt in the Figure~\ref{fig:UnsignedInt}.
+Now that we know how to conveniently handle binary variables such as spins, we need to employ the same formalism to represent integers, such as the sum $\Delta E_k$. This is done using a \BitSet, which is a collection of \Bits. When each \Bits is associated with a power of 2, the \BitSet represent a collection of $n_\text{bits}$ unsigned integers and the \BitSet is called \UnsignedInt. We show an example of \UnsignedInt in the Figure~\ref{fig:UnsignedInt}.
 \nolinenumbers
 \begin{figure}[ht]
 \centering
@@ -141,41 +142,26 @@ node[midway,below=7pt] {64 replicas};
 \end{figure}
 \linenumbers
 In the same way as for \Bits, the \UnsignedInt data structure enables us to add, subtract or even multiply two sets of 64 integers with just the cost of one operation.\\
-This implementation method has proven efficient when dealing with discrete-value models such as the Ising \cite{HFreund_1988} or the spin glass \cite{palassini1999} models, but it has not yet been employed to study the Hopfield network.
+
+\FloatBarrier
 \subsection{Second Optimization: Shared random numbers}
-The bitwise implementation is a structural optimization of the data representation. On top of this structural optimization can be added a physical one which consists in having all replicas share the same sequence of random numbers, fully parallelizing their evolution. This turns out to be central: random number generation is often the simulation bottleneck, as it involves costly operations such as multiplications and is called at every step of the hot loop. A schematic view of the shared random number is shown in Figure~\ref{fig:shared_rng}. Using the same random number among all evolutions raises the questions of the independence of the realizations, this will be the subject of the next subsection.
+The bitwise implementation is a structural optimization of the data representation. On top of this structural optimization can be added a physical one which consists in having all replicas share the same sequence of random numbers, fully parallelizing their evolution. This turns out to be central: random number generation is often the simulation bottleneck, as it involves costly operations such as multiplications and is called at every step of the hot loop. A schematic view of the shared random number is shown in Figure~\ref{fig:shared_rng}. Using the same random number among all evolutions raises the questions of the independence of the realizations, this question is addressed in subsection~\ref{subsec:independence}.
 \nolinenumbers
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 
-\includegraphics[width=0.45\columnwidth]{pictures/random_number.pdf}
+\includegraphics[width=0.5\columnwidth]{pictures/random_number.pdf}
 \caption{All 64 replicas of a given spin share the same random number at each step.}
 \label{fig:shared_rng}
 \end{figure}
 \linenumbers
 \FloatBarrier
-\subsection{Note on the independence of the realizations}
-Because all replicas share the same sequence of random number, it is not obvious that their evolutions are independent. This is in fact guaranteed by two facts. The first one is that each replica is initialized independently of the others. The second one is that the shape of the energy landscape in each realization is also shaped independently of the others. Thus, the shared random number yields different outcome in each replica. A schematic view of this mechanism is shown in \Cref{fig:replica_independence}.
-\nolinenumbers
-\begin{figure}[b]
-\centering
-
-\includegraphics[width=\columnwidth]{replica_independence.png}
-\caption{Schematic view of the independence of the realizations evolving from the same sequence of random numbers. Because each replica has its own energy landscape and is initialized independently of the others, the same random number yields independent evolutions.}
-\label{fig:replica_independence}
-\end{figure}
-\linenumbers
-In a further analysis, one would be tempted to share the energy landscape across all replicas. This happens for instance if all replicas share the same patterns to be stored in the case of the Hopfield model, see subsection \ref{subsec:hopfield_model}. In this case, the realizations would be correlated through this shared energy landscape.
-\FloatBarrier
 \subsection{Standard implementation of the Metropolis algorithm}
 
 We show here the standard implementation of the Metropolis algorithm, which will be broadly shared across all models.\\
-If the energy change $\Delta E_k$ obtained by flipping spin $k$ is negative, the flip is accepted. Else, the flip condition $r \leq e^{-\beta \Delta E_k}$, yields:
+If $\Delta E_k \leq 0$ the flip is accepted. Else, the flip condition $r \leq e^{-\beta \Delta E_k}$, yields:
 \begin{equation}
-\begin{aligned}
-  -\frac{1}{\beta}\log r &\geq \Delta E_k\\
-  -\frac{1}{\beta \kappa}\log r &\geq \Delta_k,\\
-\end{aligned}
+  -\frac{1}{\beta \kappa}\log r \geq \Delta_k
 \label{eq:flip_condition}
 \end{equation}
 with
@@ -188,16 +174,15 @@ With this normalization, $\Delta_k$ is an integer and can be expressed using \Un
 \begin{equation}
    \theta := -\frac{1}{\beta \kappa}\log r  \sim \mathcal{E}(\beta \kappa).
 \end{equation}
-The left-hand side of \Cref{eq:flip_condition} is a random variable of probability density $p(\theta)=\beta  \kappa e^{-\beta  \kappa \theta}$ and mean $(\beta \kappa)^{-1}$.
-$\Delta_k$ is an integer and is guaranteed to be positive by the first escape condition of the algorithm.
-We can thus consider only its integer part without changing the inequality, which yields an integer-only flip condition,
-defining $q := \lfloor \theta \rfloor $:
+The left-hand side of \Cref{eq:flip_condition} is a random variable of probability density $f(\theta)=\beta  \kappa e^{-\beta  \kappa \theta}$ and mean $(\beta \kappa)^{-1}$.
+Since $\Delta_k$ is an integer, $\theta \geq \Delta_k$ is equivalent to $\lfloor \theta \rfloor \geq \Delta_k$. Defining $q := \lfloor \theta \rfloor $, we thus obtain an integer-only flip condition:
 \begin{equation}
  q\geq \Delta_k.
   \label{eq:flip_int}
 \end{equation}
+Since $q \geq 0$, this test automatically accepts every move with $\Delta_k \leq 0$, so that the sign of $\Delta_k$ does not need to be treated separately.
 
-A first naive implementation of the classical algorithm is given in the \Cref{alg:ising_classic_naive} in the appendix, where each of the $n_\text{bits}$ branch possesses its own random number.
+A first naive implementation of the classical algorithm is given in \Cref{alg:ising_classic_naive} of the Supplementary Material, where each of the $n_\text{bits}$ branch possesses its own random number.
 A more efficient implementation would be to share the drawn random threshold across the replicas. This shared random number version yields a fast escape condition, taking advantage of the inequality
 \begin{equation*}
     \Delta_k \leq \Delta_k^\text{max} ,
@@ -210,16 +195,15 @@ q \geq \Delta_k^\text{max}
 \end{equation}
 When satisfied, this guarantees that Eq.~\eqref{eq:flip_int} holds for every replica regardless of its local configuration, so that all replicas are flipped simultaneously without computing the per-replica test.
 This condition is typically met in the high-temperature regime, where $\theta$ is more likely to be large.\\
-We show in the \Cref{alg:ising_classic} the shared random number implementation of the Metropolis algorithm. This implementation is valid for all models, provided that the definition of $\kappa$ is adapted to each model.\\
-
+The shared random number implementation of the Metropolis algorithm is given in \Cref{alg:ising_classic} of the Supplementary Material. This implementation is valid for all models, provided that the definition of $\kappa$ is adapted to each model.\\
 This reduces the number of random draws per $n_\text{bits}$ cycle update to just one, shared among all replicas. This optimization is possible even though the structure is not fully parallelized across replicas. The only case for which this parallelized random number optimization might not be as efficient as expected is when $\Delta_k^{(r)} \leq 0$  for all replicas simultaneously, in which case a random threshold is drawn but never used.
 The complexity of this algorithm on a given network is $\mathcal{O}\left(N_\text{sweeps}\cdot N \cdot \langle n_\text{neighbor} \rangle \cdot n_\text{bits} \right)$.
 \subsection{Bitwise Implementation of the Metropolis algorithm on the Hopfield network}
 Given the Hamiltonian~\eqref{eq:Hopfield}, the energy shift when flipping the neuron $S_k$ is:
 \begin{equation}
-  \Delta E_k= 2\sum_{i\partial k}w_{ki}S_kS_i
+  \Delta E_k= 2\sum_{i \in \partial k}w_{ki}S_kS_i,
 \end{equation}
-We write $w_{ki} = \frac{1}{N}G_{ki}$ in order to deal with integer-only variables. Thus:
+where $i \in \partial k$ denotes the summation over the neighbors of $k$. We write $w_{ki} = \frac{1}{N}G_{ki}$ in order to deal with integer-only variables. Thus:
 \begin{equation*}
     \frac{\Delta E_k N}{2} = \Delta_k= \sum_{i \in \partial k} G_{ki} S_i S_k \qquad \text{with} \quad G_{ki} \in [-p, p].
 \end{equation*}
@@ -229,99 +213,36 @@ And the flip condition becomes:
  q \geq S_k h_k,
   \label{eq:flip_condition_hopfield}
 \end{equation}
-with $h_k =  \sum_{i \in \partial k }G_{ki}S_i$ the local field and $q = \lfloor \theta \rfloor =-\frac{N}{2\beta} \log r$.
+with $h_k =  \sum_{i \in \partial k }G_{ki}S_i$ the local field and $q = \lfloor \theta \rfloor = \left\lfloor -\frac{N}{2\beta} \log r \right\rfloor$.
 
-The integer factor $G_{ki}$, is suitably stored into an \UnsignedInt in the bitwise implementation.
-We operate the shift $\tilde{G}_{ki} = p + G_{ki}$, $\tilde{G}_{ki} \in [0, 2p]$ in order to deal with positive only integers, as required by the \UnsignedInt format. Then:
-\begin{align*}
-    \sum_{i \in \partial k} G_{ki} S_i S_k &= \sum_{i \in \partial k}(\tilde{G}_{ki}-p)(2C_{ik}-1)\\
-    &= -\sum_{i \in \partial k} \tilde{G}_{ki} + 2\sum_{i \in \partial k}
-     C_{ik}(\tilde{G}_{ki}-p) + n_k p,
-\end{align*}
-with $C_{ki}= B_k \odot B_i$.
-The bitwise flip test is then:
+The bitwise implementation of the Metropolis algorithm on the Hopfield network is given in \ref{S-alg:Hopfield_bitwise_neighbors} of the Supplementary Material.
+\FloatBarrier
+\subsubsection{Reducing complexity in dense networks using overlaps}
+In the case of a dense network, summing over the neighbors of $k$ amounts to sum over the entirety of the network, yielding a complexity of $\mathcal{O}(N)$ in itself. In order to reduce this complexity, one can also make use of the overlap to compute the neuron flip condition. We define the extensive overlap:
 \begin{equation}
-   q+ \sum_{i \in \partial k} \tilde{G}_{ki} + 2p\sum_{i \in \partial k} C_{ki} \geq  pn_k+
-    2\sum_{i \in \partial k} C_{ki}\, \oplus \tilde{G}_{ki}
-    \label{eq:flip_condition_hopfield_bitwise}
+    M^\mu= N m^\mu = \sum_{i=1}^N \xi_i^\mu S_i.
+    \label{eq:extensive_overlaps}
 \end{equation}
-Where $C_{ki}\, \oplus \tilde{G}_{ik}$ consists in the XOR operator between $C_{ki}$ and every \Bits composing the \UnsignedInt $\tilde{G}_{ki}$:
-\begin{equation*}
-  \left(C_{ki}\, \oplus \tilde{G}_{ki}\right)_l = C_{ki} \oplus \left(\tilde{G}_{ki}\right)_l,
-\end{equation*}
-where $l$ denotes the $l$-th \Bits of $\tilde{G}_{ki}$ (associated with the power $2^l$).
-This is strictly equivalent to setting the columns of $\tilde{G}_{ik}$ to 0 where $C_{ki}$ is zero and leave the other ones untouched.
-This method thus requires the creation of several \UnsignedInt objects, whose sizes are fixed throughout the evolution of the system.
-Also, $\tilde{G}_{ki}$ is simply determined by the pattern initialization of the system and does not depend on the spin configuration.
-It can thus be computed once before letting the system evolve, saving significant computation time. Looking at \Cref{eq:flip_condition_hopfield},
+This flip condition only requires summing over the patterns and over the non-neighbors of the considered neuron, rather than over its full neighborhood.
+In a dense network, where $\langle n_k \rangle\ \gg p$, this is significantly faster than the direct computation, reducing the computational cost of a spin update from $\mathcal{O}(N)$ to $\mathcal{O}(p+ N - \langle n_k \rangle)=\mathcal{O}(N(\alpha +1 - \rho))$. The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped:
+This implementation is given in \ref{S-alg:Hopfield_bitwise_overlaps} of the Supplementary Material.
+
+\subsubsection{Computation of the escape condition}
+Looking at \Cref{eq:flip_condition_hopfield},
 the escape condition that enables us to flip all replicas of the spin $k$ without considering each configuration individually becomes:
 \begin{equation}
    q \geq p\,n_k.
 \label{eq:escape_condition_hopfield_bitwise}
 \end{equation}
-This bound only depends on the architecture of the network, and is generally much larger than the maximum value of $\Lambda_k$ actually reached in any of the replicas. A tighter bound is obtained by using the actual patterns stored in each of the $n_{\mathrm{bits}}$ replicas:
+This bound only depends on the architecture of the network, and is generally much larger than the maximum value of $\Delta_k$ actually reached in any of the replicas. A tighter bound is obtained by using the actual patterns stored in each of the $n_{\mathrm{bits}}$ replicas:
 \begin{equation}
    q \geq \max_r \Bigl(\sum_{i \in \partial k}\bigl|G_{ki}^{(r)}\bigr|\Bigr).
 \label{eq:escape_condition_hopfield_bitwise_tight}
 \end{equation}
-We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can thus be approximated as
+We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can be approximated as
 \begin{equation}
-    P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{d_k}{N} \sqrt{\frac{2\alpha N}{\pi}}}.
+    P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{n_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
 \end{equation}
- The detailed calculations are presented in the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
-
-We show in \Cref{alg:Hopfield_bitwise} the bitwise implementation of the Metropolis algorithm on the Hopfield network, with $\mathrm{LHS}$ and $\mathrm{RHS}$ referring to the left and right-hand sides of eq~\eqref{eq:flip_condition_hopfield_bitwise}.
-
-\FloatBarrier
-\subsubsection{Reducing complexity in dense networks using overlaps}
-In the case of a fully-connected network, summing over the neighbors of $k$ amounts to sum over the entirety of the network, yielding a complexity of $\mathcal{O}(N)$ in itself. In order to reduce this complexity, one can also make use of the overlap to compute the neuron flip condition. We define the extensive overlap:
-\begin{equation}
-    M^\mu= N m^\mu = \sum_{i=1}^N \xi_i^\mu S_i.
-    \label{eq:extensive_overlaps}
-\end{equation}
-Then,
-\begin{align*}
-    S_kh_k &=
-    \sum_{i \in \partial k} G_{ki} S_i S_k \\
-    &= \sum_{\mu=1}^p \xi_k^\mu  S_k \left(M^\mu - \sum_{\substack{i \notin \partial k \\ i \neq k}}\xi_i^\mu S_i - \xi_k^\mu S_k \right)\\
-    &= \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu -  \sum_{\mu=1}^p \sum_{\substack{i \notin \partial k \\ i \neq k}} \xi_k^\mu \xi_i^\mu S_k S_i - \sum_{\mu=1}^p \left(\xi_k^\mu S_k \right) ^2.
-\end{align*}
-The second sum is simply the sum $G_{ki} S_i S_k$ over the non-neighbors of $k$. Each term of the last sum is equal to 1. The flip condition is thus:
-\begin{equation}
- q+p  \geq \sum_{\mu=1}^p \xi_k^\mu S_k M^\mu - \sum_{\substack{i \notin \partial k \\ i \neq k}} G_{ki} S_i S_k.
-\end{equation}
-The bitwise implementation of this condition requires that all quantities are positive. We thus define the shifted extensive overlaps
-$ \tilde{M}^\mu = M^\mu + N$, $\tilde{M}^\mu \in[0, 2N]$. Then, writing $S_k \xi_k^\mu = 2 C_k^\mu -1$ with $C_k^\mu = B_k \odot X_k^\mu$, $X_k^\mu $ being the binary counterpart of $\xi_k^\mu$,
-\begin{align*}
-    \sum_{\mu=1}^p &\xi_k^\mu S_k M^\mu = \sum_{\mu=1}^p \xi_k^\mu S_k (\tilde{M}^\mu - N)\\
-    &= - N \sum_{\mu=1}^p \left(2C_k^\mu - 1 \right) + \sum_{\mu=1}^p \left(2 C_k^\mu-1\right) \tilde{M}^\mu\\
-    &= Np - 2N \sum_{\mu=1}^p C_k^\mu + 2 \sum_{\mu=1}^p C_k^\mu \oplus \tilde{M}^\mu- \sum_{\mu=1}^p \tilde{M}^\mu.
-\end{align*}
-
-Using the previous decomposition of $G_{ki} S_i S_k$:
-\begin{widetext}
-\begin{equation*}
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} G_{ki} S_i S_k= -
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} \tilde{G}_{ki} +
-  2 \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik} \oplus \tilde{G}_{ki} - 2p
-    \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik}
-    +(N-n_k-1)p.
-\end{equation*}
-The overall bitwise flip condition is thus:
-\begin{equation}
-   q+ 2N \sum_{\mu=1}^p C_k^\mu +  \sum_{\mu=1}^p \tilde{M}^\mu +   2 \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik} \oplus \tilde{G}_{ki} \geq  p n_k + 2 \sum_{\mu=1}^p C_k^\mu \oplus \tilde{M}^\mu +\sum_{\substack{i \notin \partial k \\ i \neq k}} \tilde{G}_{ki} + 2p \sum_{\substack{i \notin \partial k \\ i \neq k}} C_{ik}.
-    \label{eq:bitwise_flip_overlap}
-\end{equation}
-\end{widetext}
-This flip condition only requires summing over the patterns and over the non-neighbors of the considered neuron, rather than over its full neighborhood.
-In a dense network, where $|\partial k| \gg p$, this is significantly faster than the direct computation, reducing the computational cost from $\mathcal{O}(N)$ to $\mathcal{O}(P+ |\overline{\partial k} |)=\mathcal{O}(\alpha N+ |\overline{\partial k} |)$. The downside of this method is that it requires another summation on the patterns after the flip condition computation to update the overlaps, if the neuron should be flipped: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu - 2 \xi_k^\mu S_k$, with the bitwise equivalent: $\tilde{M}^\mu \leftarrow \tilde{M}^\mu + \text{mask}_k (2-4C_k^\mu)$ with $\text{mask}_k$ the \Bits object obtained from the computation of the flip condition across the $n_\text{bits}$ replicas. This implementation is thus faster than the original one when $\rho \gtrsim \alpha + 1/2$, with $\rho$ the density of the network.
-In the case of a fully-connected network, the flip condition \eqref{eq:bitwise_flip_overlap} becomes:
-\begin{equation}
-\begin{aligned}
-   q+ 2N \sum_{\mu=1}^p C_k^\mu +  &\sum_{\mu=1}^p \tilde{M}^\mu \geq \\ & p (N-1) + 2 \sum_{\mu=1}^p C_k^\mu \oplus \tilde{M}^\mu,
-    \label{eq:bitwise_flip_overlap_FC}
-\end{aligned}
-\end{equation}
-and no summation over the non-neighbors is required. We present this implementation in \Cref{alg:Hopfield_bitwise_overlaps}.
+where $n_k$ is the degree of spin $k$. The detailed calculations are presented in \ref{S-sec:escape} of the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
 
 
