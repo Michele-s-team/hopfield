@@ -16,6 +16,7 @@ C_WINDOW  = 6.0    # critère de Sokal : W >= C_WINDOW * tau(W)
 B_BOOT    = 2000   # rééchantillonnages bootstrap (sur les runs)
 OBS       = ("am", "m2", "m4")             # m*, m*^2, m*^4, avec m* = max_mu |m_mu|
 KEYS      = ["beta", "N", "alpha"]
+SKIP_EXISTING = True
 
 # Arborescence attendue :
 #   {base_dir}/{beta}/{N}/{alpha}/run_{k}/overlaps/overlaps_r{r}.csv
@@ -247,7 +248,7 @@ def process_point(beta, N, alpha, a_dir):
     reps_file = os.path.join(out_dir, f"alpha{alpha:g}.csv")       # toutes les répliques
     runs_file = os.path.join(out_dir, f"alpha{alpha:g}_runs.csv")  # une ligne par run
 
-    if os.path.exists(reps_file) and runs_file_is_valid(runs_file):
+    if SKIP_EXISTING and os.path.exists(reps_file) and runs_file_is_valid(runs_file):
         print(f"\nalpha = {alpha:g} - already done, skipped")
         return
 
