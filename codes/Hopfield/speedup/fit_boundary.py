@@ -1,32 +1,38 @@
 #!/usr/bin/env python3
 '''
-From the timing CSV file (C++ output, a single table containing the 6 methods):
+A partir du CSV de timings (sortie C++, une seule table contenant les 6 methodes)
+et d'un CSV de temps d'initialisation (init_times.csv, meme format de colonnes) :
 
-1) reads the file(s) (multiple n_sweeps, multiple files: concatenated);
-2) for each method (bits, nobits_indep, nobits_shared) for which the columns are
-   present, adjusts t(S) = t0 + S*t1 per cell (N, rho, alpha, beta) and writes
-       init_times_<kind>.csv: t0 as a function of (N, rho, alpha), averaged over beta;
-3) for each pair (N, beta), adjusts the linear boundary between the two regimes
-       c₁ * rho ≥ c₂ * alpha + c₃
-   and writes boundary_<kind>.csv.
+1) lit le(s) fichier(s) speedup (plusieurs n_sweeps, plusieurs fichiers : concatenes)
+   et le fichier init_times.csv ;
+2) pour chaque methode (bits, nobits_indep, nobits_shared) dont les colonnes sont
+   presentes, t0 est pris dans init_times.csv : mediane par (N, rho, alpha, beta),
+   puis moyenne de ces medianes sur beta. t0 ne depend donc que de (N, rho, alpha)
+   et est partage par tous les beta du fichier speedup. Ensuite t1 est ajuste
+   dans t(S) = t0 + S*t1 a t0 fixe (moindres carres ponderes 1/t, forme fermee) ;
+3) pour chaque paire (N, beta), ajuste la frontiere lineaire entre les deux regimes
+       c1 * rho >= c2 * alpha + c3
+   et ecrit boundary_<kind>.csv.
 
-Convention: the region “c₁ rho ≥ c₂ alpha + c₃” is that where neighbours is slower
-than overlaps (t1_nb ≥ t1_ov), i.e. where overlaps wins (large rho).
-The boundary is defined to within a factor: we specify
-   - c1 = 1 (so rho = c2*alpha + c3; diverges if the boundary is ~horizontal, alpha = const), e.g. rho = alpha + 1/2  ->  c2 = 1, c3 = 0.5
-   - the normalised version c1² + c2² = 1 (columns *_unit), useful if the boundary
-     is almost horizontal in the (rho, alpha) plane, c1 → 0.
+Tous les calculs sont faits sur la MEDIANE des temps.
 
-Method: weighted logistic regression (weights |log(t1_nb/t1_ov)|, so cells
-close to the ratio 1, which are noisy, carry little weight) with a small L2 regularisation.
+Convention : la region "c1 rho >= c2 alpha + c3" est celle ou neighbors est plus lent
+que overlaps (t1_nb >= t1_ov), i.e. ou overlaps gagne (grand rho).
+La frontiere est definie a un facteur pres : on donne
+   - c1 = 1 (donc rho = c2*alpha + c3 ; diverge si la frontiere est ~horizontale,
+     alpha = const), p. ex. rho = alpha + 1/2  ->  c2 = 1, c3 = 0.5
+   - la version normalisee c1^2 + c2^2 = 1 (colonnes *_unit), utile si la frontiere
+     est presque horizontale dans le plan (rho, alpha), c1 -> 0.
 
-Usage:
-  python fit_boundary.py results/speedup.csv
+Methode : regression logistique ponderee (poids |log(t1_nb/t1_ov)|, de sorte que les
+cellules proches du ratio 1, bruitees, comptent peu) avec une petite regularisation L2.
+
+Usage :
+  python fit_boundary.py results/speedup.csv --init results/init_times.csv
   python fit_boundary.py a.csv b.csv c.csv --kinds bits --alpha-range 0.05 0.6 --rho-range 0.3 1
 '''
 
 import argparse
-import glob
 import os
 
 import numpy as np
@@ -34,7 +40,9 @@ import pandas as pd
 from scipy.optimize import minimize
 
 KEY = ["N", "rho", "alpha", "beta"]
-# kind -> prefixe des colonnes de temps (t_<prefixe>_{neighbors,overlaps}_<stat>)
+KEY3 = ["N", "rho", "alpha"]   # cle de t0 (moyenne sur beta)
+STAT = "median"
+# kind -> prefixe des colonnes de temps (t_<prefixe>_{neighbors,overlaps}_median)
 KINDS = {
     "bits":          "t_bitwise",
     "nobits_indep":  "t_classic_indep",
@@ -43,6 +51,13 @@ KINDS = {
 
 
 # ----------------------------------------------------------------------------- 1) lecture
+
+def _clean_keys(d, keys=KEY):
+    d = d.copy()
+    for k in keys:
+        d[k] = d[k].astype(float).round(9)
+    return d
+
 
 def read_files(files):
     frames = []
@@ -64,58 +79,64 @@ def read_files(files):
     return pd.concat(frames, ignore_index=True).replace([np.inf, -np.inf], np.nan)
 
 
-# ----------------------------------------------------------------------------- 2) fit t0, t1
+def read_init(path):
+    try:
+        d = pd.read_csv(path)
+    except Exception as e:
+        print(f"  [erreur] {path}: illisible ({e})")
+        return None
+    miss = [c for c in KEY3 if c not in d.columns]
+    if miss:
+        print(f"  [erreur] {path}: colonnes manquantes {', '.join(miss)}")
+        return None
+    print(f"lu {path} (temps d'init): {len(d)} lignes")
+    return d.replace([np.inf, -np.inf], np.nan)
 
-def fit_cells(df, c_nb, c_ov, min_points):
-    """t = t0 + S*t1 par cellule et par methode (poids 1/t : bruit relatif).
 
-    t0 est estime pour chaque (N, rho, alpha, beta) puis moyenne sur beta ;
-    t1 est ensuite re-ajuste a t0 fixe (forme fermee des moindres carres ponderes).
+# ----------------------------------------------------------------------------- 2) t1 a t0 fixe
+
+def init_t0(init, c_nb, c_ov):
+    """t0 par (N, rho, alpha) : mediane par (N, rho, alpha, beta), puis moyenne sur beta.
+
+    Si la colonne beta est absente de init_times.csv, on prend simplement
+    la mediane sur toutes les lignes de la cellule (N, rho, alpha).
     """
-    d = df[KEY + ["n_sweeps", c_nb, c_ov]].copy()
-    for k in KEY:
-        d[k] = d[k].astype(float).round(9)
+    has_beta = "beta" in init.columns
+    keys = KEY if has_beta else KEY3
+    d = _clean_keys(init[keys + [c_nb, c_ov]], keys)
+    # 1) mediane par cellule (y compris sur n_sweeps / repetitions eventuels)
+    med = d.groupby(keys, as_index=False)[[c_nb, c_ov]].median()
+    # 2) moyenne des medianes sur beta
+    t0 = med.groupby(KEY3, as_index=False)[[c_nb, c_ov]].mean()
+    return t0.rename(columns={c_nb: "t0_nb", c_ov: "t0_ov"})
+
+
+def fit_cells(df, t0, c_nb, c_ov):
+    """t = t0 + S*t1 par cellule et par methode, t0 connu (poids 1/t : bruit relatif).
+
+    t1 = sum((t - t0) * S / t^2) / sum(S^2 / t^2)   (moindres carres ponderes)
+    """
+    d = _clean_keys(df[KEY + ["n_sweeps", c_nb, c_ov]])
+    # mediane des mesures si plusieurs fichiers donnent la meme cellule / meme n_sweeps
     d = d.groupby(KEY + ["n_sweeps"], as_index=False)[[c_nb, c_ov]].median()
-    cols = {"nb": c_nb, "ov": c_ov}
+    d = d.merge(t0, on=KEY3, how="left")      # t0 partage entre tous les beta
 
-    rows = []
-    for key, g in d.groupby(KEY):
-        row = dict(zip(KEY, key))
-        S = g["n_sweeps"].to_numpy(float)
-        row["n_points"] = len(S)
-        for tag, col in cols.items():
-            t = g[col].to_numpy(float)
-            t0 = np.nan
-            if len(np.unique(S)) >= max(min_points, 2) and np.all(t > 0):
-                _, t0 = np.polyfit(S, t, 1, w=1.0 / t)
-            row[f"t0_raw_{tag}"] = t0
-        rows.append(row)
-    fits = pd.DataFrame(rows)
-
-    for tag in cols:  # t0 moyenne sur beta
-        fits[f"t0_{tag}"] = fits.groupby(["N", "rho", "alpha"])[f"t0_raw_{tag}"].transform("mean")
-
-    idx = fits.set_index(KEY)
-    for tag, col in cols.items():
-        t1 = {}
-        for key, g in d.groupby(KEY):
-            S = g["n_sweeps"].to_numpy(float)
-            t = g[col].to_numpy(float)
-            t0 = idx.at[key, f"t0_{tag}"]
-            ok = np.isfinite(t0) & (t > 0)
-            t1[key] = (np.sum((t[ok] - t0) * S[ok] / t[ok] ** 2) / np.sum(S[ok] ** 2 / t[ok] ** 2)
-                       if np.isfinite(t0) and ok.any() else np.nan)
-        idx[f"t1_{tag}"] = pd.Series(t1)
-    return idx.reset_index()
-
-
-def init_table(fits):
-    """t0 en fonction de (N, rho, alpha), moyenne sur beta."""
-    g = fits.groupby(["N", "rho", "alpha"])
-    out = g.agg(t0_nb=("t0_nb", "first"), t0_ov=("t0_ov", "first"),
-                n_beta=("beta", "nunique")).reset_index()
-    # t0_* est deja la moyenne sur beta (transform) : "first" la recupere
-    return out.sort_values(["N", "alpha", "rho"])
+    out = d[KEY].drop_duplicates().reset_index(drop=True)
+    for tag, col in (("nb", c_nb), ("ov", c_ov)):
+        S = d["n_sweeps"].to_numpy(float)
+        t = d[col].to_numpy(float)
+        t0v = d[f"t0_{tag}"].to_numpy(float)
+        ok = np.isfinite(t) & np.isfinite(t0v) & (t > 0) & (S > 0)
+        w = np.where(ok, 1.0 / np.where(t > 0, t, 1.0) ** 2, 0.0)
+        tmp = d[KEY].copy()
+        tmp["num"] = np.where(ok, (t - t0v) * S * w, 0.0)
+        tmp["den"] = S ** 2 * w
+        tmp["n"] = ok.astype(int)
+        g = tmp.groupby(KEY, as_index=False).sum()
+        g[f"t1_{tag}"] = np.where(g["n"] > 0, g["num"] / g["den"].where(g["den"] > 0), np.nan)
+        out = out.merge(g[KEY + [f"t1_{tag}"]], on=KEY, how="left")
+        out = out.merge(d[KEY + [f"t0_{tag}"]].drop_duplicates(KEY), on=KEY, how="left")
+    return out
 
 
 # ----------------------------------------------------------------------------- 3) frontiere
@@ -128,10 +149,10 @@ def fit_line(rho, alpha, ratio_nb_ov, lam):
 
     w = np.maximum(np.abs(np.log(ratio_nb_ov)), 1e-6)
 
-    # Pondération équilibrée par classe (style sklearn "balanced")
+    # Ponderation equilibree par classe (style sklearn "balanced")
     n_tot = len(y)
-    n_pos = y.sum()          # overlaps wins (y == 1)
-    n_neg = n_tot - n_pos    # neighbors wins (y == 0)
+    n_pos = y.sum()          # overlaps gagne (y == 1)
+    n_neg = n_tot - n_pos    # neighbors gagne (y == 0)
     class_w = np.where(y > 0, n_tot / (2.0 * n_pos), n_tot / (2.0 * n_neg))
     w = w * class_w
     sgn = 2.0 * y - 1.0
@@ -191,26 +212,27 @@ def restrict(df, alpha_range, rho_range):
     return df
 
 
-def process(kind, data, outdir_default, a):
-    c_nb = f"{KINDS[kind]}_neighbors_{a.stat}"
-    c_ov = f"{KINDS[kind]}_overlaps_{a.stat}"
+def process(kind, data, init, outdir_default, a):
+    c_nb = f"{KINDS[kind]}_neighbors_{STAT}"
+    c_ov = f"{KINDS[kind]}_overlaps_{STAT}"
     print(f"\n[{kind}]")
     miss = [c for c in (c_nb, c_ov) if c not in data.columns]
     if miss:
-        print(f"  [skip] colonnes absentes : {', '.join(miss)}")
+        print(f"  [skip] colonnes absentes (speedup) : {', '.join(miss)}")
         return False
-    df = data[KEY + ["n_sweeps", c_nb, c_ov]]
-    if df["n_sweeps"].nunique() < max(a.min_points, 2):
-        print(f"  [skip] il faut au moins {max(a.min_points, 2)} n_sweeps distincts")
+    miss = [c for c in (c_nb, c_ov) if c not in init.columns]
+    if miss:
+        print(f"  [skip] colonnes absentes (init_times) : {', '.join(miss)}")
         return False
 
-    fits = fit_cells(df, c_nb, c_ov, a.min_points)
+    t0 = init_t0(init, c_nb, c_ov)
+    fits = fit_cells(data, t0, c_nb, c_ov)
+    n_nan = int(fits[["t1_nb", "t1_ov"]].isna().any(axis=1).sum())
+    if n_nan:
+        print(f"  [warn] {n_nan}/{len(fits)} cellules sans t0 ou t1 exploitable (absentes de init_times ?)")
+
     outdir = a.outdir or outdir_default
     os.makedirs(outdir, exist_ok=True)
-
-    p = os.path.join(outdir, f"init_times_{kind}.csv")
-    init_table(fits).to_csv(p, index=False, float_format="%.6g")
-    print(f"  -> {p}")
 
     fr = restrict(fits, a.alpha_range, a.rho_range)
     p = os.path.join(outdir, f"boundary_{kind}.csv")
@@ -225,12 +247,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("csv", nargs="+", help="CSV de timings (un seul fichier, ou plusieurs a concatener)")
+    ap.add_argument("--init", default=None,
+                    help="CSV des temps d'init (defaut : init_times.csv dans le dossier du premier CSV)")
     ap.add_argument("--kinds", nargs="*", choices=list(KINDS), default=list(KINDS),
                     help="methodes a traiter (defaut : toutes celles presentes)")
     ap.add_argument("--outdir", default=None, help="defaut : dossier du premier CSV")
-    ap.add_argument("--stat", default="median", choices=["median", "mean"])
-    ap.add_argument("--min-points", type=int, default=3,
-                    help="n_sweeps distincts minimum par cellule pour le fit t0/t1")
     ap.add_argument("--min-cells", type=int, default=6,
                     help="cellules minimum par (N, beta) pour ajuster la frontiere")
     ap.add_argument("--alpha-range", nargs=2, type=float, default=None)
@@ -238,11 +259,17 @@ def main():
     ap.add_argument("--lam", type=float, default=1e-3, help="regularisation L2 (logistique)")
     a = ap.parse_args()
 
+    outdir_default = os.path.dirname(os.path.abspath(a.csv[0]))
+    init_path = a.init or os.path.join(outdir_default, "init_times.csv")
+
     data = read_files(a.csv)
     if data is None:
-        raise SystemExit("aucun fichier utilisable")
-    outdir_default = os.path.dirname(os.path.abspath(a.csv[0]))
-    done = sum(bool(process(k, data, outdir_default, a)) for k in a.kinds)
+        raise SystemExit("aucun fichier speedup utilisable")
+    init = read_init(init_path)
+    if init is None:
+        raise SystemExit("fichier init_times inutilisable")
+
+    done = sum(bool(process(k, data, init, outdir_default, a)) for k in a.kinds)
     print(f"\nTermine : {done}/{len(a.kinds)} methodes traitees.")
 
 
