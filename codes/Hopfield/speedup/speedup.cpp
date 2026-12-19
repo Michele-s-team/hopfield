@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <numeric>
 #include <type_traits>
+#include <set>
+#include <array>
 #include <omp.h>
 
 using namespace std;
@@ -59,14 +61,6 @@ double timed_run(gsl_rng* ran, unsigned long seed, F&& fn) {
     return chrono::duration<double>(t1 - t0).count();
 }
 
-// Repeat a measurement n times. For repetition i:
-//   - reset(i)   restores the initial state number i (NOT timed; it also
-//                records the "before evolution" snapshot),
-//   - seed_of(i) gives the evolution seed of repetition i,
-//   - fn         is the timed work (setup + sweeps),
-//   - post(i)    records the "after evolution" snapshot (NOT timed).
-// Each repetition has its own init and seed, but the same i is used for
-// all 6 methods of a job, so the comparison stays paired.
 template <class Reset, class SeedOf, class F, class Post>
 vector<double> repeat_timed(int n, gsl_rng* ran, SeedOf&& seed_of,
                             Reset&& reset, F&& fn, Post&& post) {
@@ -97,6 +91,17 @@ void write_stats(ostream& o, const Stats& s) {
     o << s.mean << "," << s.min << "," << s.max << "," << s.median;
 }
 
+// Identity of a job: N, rho*10, alpha*10, T*1000, n_sweeps
+using JobKey = array<int, 5>;
+
+static JobKey make_key(int N, double rho, double alpha, double T, int n_sweeps) {
+    return { N,
+             (int)lround(rho * 10.0),
+             (int)lround(alpha * 10.0),
+             (int)lround(T * 1000.0),
+             n_sweeps };
+}
+
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
     vector<int>    sizes        = {16, 20, 24, 28, 32};
@@ -106,7 +111,7 @@ int main() {
 
     const int    L_min       = sizes.front();   // 16 -> N_min = 256
     const int    N_min       = L_min * L_min;
-    const int    min_sweeps  = 32;           
+    const int    min_sweeps  = 32;
     const double sweep_power = 1;
 
     // Number of sweeps to benchmark
@@ -118,12 +123,14 @@ int main() {
 
     const int    n_rep = 5;
 
-    const string out_path = "../../../results/Hopfield/speedup/speedup.csv";
+    const string out_path    = "../../../results/Hopfield/speedup/speedup.csv";
+    const string resume_path = "../../../results/Hopfield/speedup/speedup_partial.csv";
 
     struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
     int run = 0;
 
+    // Same construction and same run numbering as the original (seeds unchanged)
     for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
         const int    L     = *it;
         const int    N     = L * L;
@@ -139,19 +146,83 @@ int main() {
                     }
     }
 
-    const int nb_runs = jobs.size();
+    const int nb_total = jobs.size();   // 6930, kept for display
 
-    // Header: 6 methods (classic = nobits, indep/shared RNG; bitwise), 4 stats each
-    ofstream out(out_path);
-    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
+    // ── Header ───────────────────────────────────────────────────────────────
+    string header = "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
     for (const char* m : {"classic_indep_neighbors", "classic_indep_overlaps",
                           "classic_shared_neighbors", "classic_shared_overlaps",
                           "bitwise_neighbors", "bitwise_overlaps"})
         for (const char* s : {"mean", "min", "max", "median"})
-            out << ",t_" << m << "_" << s;
-    out << "\n";
-    out << setprecision(10);
+            header += string(",t_") + m + "_" + s;
+    const size_t n_fields_expected = 8 + 6 * 4;   // 32
+
+    // ── Resume: read the valid lines of speedup_partial.csv ──────────────────
+    set<JobKey>    done;
+    vector<string> kept_lines;
+    {
+        ifstream in(resume_path, ios::binary);
+        if (in) {
+            stringstream buf;
+            buf << in.rdbuf();
+            const string content = buf.str();
+
+            vector<string> lines;
+            size_t pos = 0;
+            while (pos < content.size()) {
+                size_t nl = content.find('\n', pos);
+                if (nl == string::npos) break;   // last line without '\n' = truncated: dropped
+                lines.push_back(content.substr(pos, nl - pos));
+                pos = nl + 1;
+            }
+
+            int dropped = 0;
+            for (size_t i = 1; i < lines.size(); ++i) {   // line 0 = header
+                const string& line = lines[i];
+                vector<string> f;
+                {
+                    stringstream ss(line);
+                    string tok;
+                    while (getline(ss, tok, ',')) f.push_back(tok);
+                    if (!line.empty() && line.back() == ',') f.push_back("");
+                }
+                if (f.size() != n_fields_expected) { ++dropped; continue; }
+                try {
+                    const int    N        = stoi(f[0]);
+                    const double rho      = stod(f[1]);
+                    const double alpha    = stod(f[2]);
+                    const double beta     = stod(f[4]);
+                    const int    n_sweeps = stoi(f[6]);
+                    for (size_t c = 8; c < f.size(); ++c) (void)stod(f[c]);   // all numbers valid
+                    done.insert(make_key(N, rho, alpha, 1.0 / beta, n_sweeps));
+                    kept_lines.push_back(line);
+                } catch (...) { ++dropped; }
+            }
+            cout << "Resume: " << kept_lines.size() << " valid runs read from "
+                 << resume_path << " (" << dropped << " invalid line(s) ignored)\n";
+        } else {
+            cout << "No " << resume_path << " found: starting from scratch\n";
+        }
+    }
+
+    // Remove the jobs already done (run numbers of the others are untouched)
+    jobs.erase(remove_if(jobs.begin(), jobs.end(), [&](const Job& j) {
+        return done.count(make_key(j.L * j.L, j.rho, j.alpha, j.temperature, j.N_sweeps)) > 0;
+    }), jobs.end());
+
+    const int nb_runs = jobs.size();
+    cout << "Jobs to run: " << nb_runs << " / " << nb_total << "\n";
+    if (nb_runs == 0) {
+        cout << "Nothing to do.\n";
+        return 0;
+    }
+
+    // ── Output file: previous valid lines first, then the new runs ───────────
+    ofstream out(out_path);   // truncates speedup.csv, but speedup_partial.csv is the source
+    out << header << "\n";
+    for (const string& l : kept_lines) out << l << "\n";
     out.flush();
+    out << setprecision(10);
 
     auto start_all = chrono::steady_clock::now();
 
@@ -173,13 +244,14 @@ int main() {
 
         #pragma omp critical(print_info)
         {
-            cout << "  Run: " << job.run << "/" << nb_runs
+            cout << "  Run: " << job.run << "/" << nb_total
                  << " | N=" << N
                  << " | alpha=" << job.alpha << " (P=" << P << ")"
                  << " | T=" << job.temperature
                  << " | rho=" << rho
                  << " | N_sweeps=" << N_sweeps
                  << " | thread=" << omp_get_thread_num() << '\n';
+            cout.flush();
         }
 
         BitsNeighbors  bits_nb(N, beta, N_sweeps, P);
@@ -227,14 +299,11 @@ int main() {
         }
 
         // ── Snapshots for the consistency checks (all untimed) ───────────────
-        // naming: c = classic indep RNG, s = classic shared RNG, b = bitwise;
-        //         n = neighbors, o = overlaps
         vector<CfgT> start_cn(n_rep), start_co(n_rep), end_cn(n_rep), end_co(n_rep);
         vector<CfgT> start_sn(n_rep), start_so(n_rep), end_sn(n_rep), end_so(n_rep);
         vector<CfgT> start_bn_cfg(n_rep), start_bo_cfg(n_rep), end_bn_cfg(n_rep), end_bo_cfg(n_rep);
         vector<CfgBitsT> start_bn_bits(n_rep), start_bo_bits(n_rep), end_bn_bits(n_rep), end_bo_bits(n_rep);
 
-        // Reset helpers: initial state of repetition i (same i for all methods).
         auto reset_classic = [&](int i, vector<CfgT>& start) {
             classic.initSpinsFromConfig(init_cfg[i]);
             start[i] = classic.getSpinsConfig();
@@ -256,7 +325,6 @@ int main() {
             start_bo_bits[i] = bits_ov.getSpinsConfigBits();
         };
 
-        // "After evolution" snapshots
         auto post_cn = [&](int i) { end_cn[i] = classic.getSpinsConfig(); };
         auto post_co = [&](int i) { end_co[i] = classic.getSpinsConfig(); };
         auto post_sn = [&](int i) { end_sn[i] = classic.getSpinsConfig(); };
@@ -295,7 +363,6 @@ int main() {
         }, post_ov));
 
         // ── Consistency checks (outside every timed region) ──────────────────
-        // Compares two unpacked configs; prints only on failure.
         auto check_pair = [&](const char* stage, const string& label, int rep,
                               const CfgT& a, const CfgT& b) -> bool {
             const bool ok = IO.check_equality_configs(a, b, N);
@@ -306,6 +373,7 @@ int main() {
                          << " rep " << rep
                          << " | " << stage
                          << " | " << label << "\n";
+                    cout.flush();
                 }
             }
             return ok;
@@ -313,14 +381,12 @@ int main() {
 
         struct Named { string name; const vector<CfgT>* v; };
 
-        // BEFORE evolution: all six models, against the reference and pairwise
         const vector<Named> starts = {
             {"classic-indep(nb)",  &start_cn},     {"classic-indep(ov)",  &start_co},
             {"classic-shared(nb)", &start_sn},     {"classic-shared(ov)", &start_so},
             {"bits(nb)",           &start_bn_cfg}, {"bits(ov)",           &start_bo_cfg}
         };
 
-        // AFTER evolution: only bitwise and shared RNG
         const vector<Named> ends_1 = {
             {"classic-shared(nb)", &end_sn},     {"classic-shared(ov)", &end_so},
             {"bits(nb)",           &end_bn_cfg}, {"bits(ov)",           &end_bo_cfg}
@@ -355,6 +421,7 @@ int main() {
         {
             if (all_ok_before) cout << "=== IDENTICAL CONFIGS (before evolution, all 6) | run " << job.run << " ===\n";
             if (all_ok_after)  cout << "=== IDENTICAL CONFIGS (after evolution, shared vs bits) | run " << job.run << " ===\n";
+            cout.flush();
         }
 
         #pragma omp critical(write_csv)
@@ -369,12 +436,13 @@ int main() {
             write_stats(out, s_bo); out << "\n";
             out.flush();
 
-            cout << "Run " << job.run << "/" << nb_runs
+            cout << "Run " << job.run << "/" << nb_total
                  << " (alpha=" << job.alpha << ", N=" << N << ", P=" << P
                  << ", k=" << k_eff << ", beta=" << beta << ", rho=" << rho << ")"
                  << " median: indep[nb=" << s_cn.median << "s, ov=" << s_co.median << "s]"
                  << " shared[nb=" << s_sn.median << "s, ov=" << s_so.median << "s]"
                  << " bitwise[nb=" << s_bn.median << "s, ov=" << s_bo.median << "s]\n";
+            cout.flush();
         }
 
         gsl_rng_free(ran);
