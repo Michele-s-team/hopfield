@@ -175,7 +175,7 @@ void run_job(const Job& job, int N_spins, double corruption,
 int main(int argc, char** argv) {
 
     // ── Realization parameters ────────────────────
-    const vector<double> betas = {20.0, 4.0, 2.0};   // inverse temperatures
+    const vector<double> betas = {1}; //20.0, 4.0, 2.0};   // inverse temperatures
     const int    R        = 50;      // number of independent runs (= size of the job array)
     const bool RUN_NOBITS = true;    // false: bitwise only
     const bool TALK       = false;   // verbosity of runSweeps
