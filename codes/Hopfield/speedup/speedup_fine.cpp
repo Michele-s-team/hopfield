@@ -543,8 +543,7 @@ int main() {
     vector<double> rho_vals =
         make_mixed_grid(0.001, 1.0);
 
-    vector<double> temperatures =
-        make_decade_grid(0.01, 10);
+    vector<double> temperatures = {0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 2, 5, 10};
 
     // ── Boundary proximity (in number of FINE cells) ──────────────────────────
 
@@ -559,7 +558,7 @@ int main() {
     const double sweep_power = -0.2;
 
     // Benchmark parameters
-    const int base_sweeps = 1 << 9;
+    const int base_sweeps = 1 << 8;
     const int n_rep = 7;
 
     // Facteurs bornés (chacun jusqu'à x2 -> x4 max à alpha=1, rho=1)
@@ -1323,7 +1322,7 @@ int main() {
             ).count();
             const double eta = (elapsed / done) * (nb_runs - done);
 
-            cout << "Run " << done - 1
+            cout << "Run " << done
                  << "/" << nb_runs
                  << " (id=" << job.run
                  << ", N=" << N
