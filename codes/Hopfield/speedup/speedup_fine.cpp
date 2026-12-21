@@ -3,31 +3,27 @@
 // Fine-grid benchmark "neighbors vs overlaps" for the three methods
 // (nobits_indep, nobits_shared, bits), driven by the outputs of fit_boundary.py.
 //
-// The proximity to the boundary is defined directly on the FINE grid in number
-// of fine cells, with separate windows for exact beta and interpolated/
-// extrapolated beta.
+// The proximity to the boundary is defined in PARAMETER SPACE, not in number
+// of coarse cells. The reference steps are the first intervals of the coarse
+// grids. Thus the physical window remains constant even for non-uniform grids.
 //
 // For each (N, beta):
-//   1) Read or interpolate the preliminary boundary.
-//   2) Classify every fine cell.
-//   3) Identify fine boundary cells (unknown side or 8-neighbor sign change).
-//   4) Mark fine cells within a fixed number of fine cells of any boundary cell.
+//   1) Read an exact boundary, interpolate between beta values, or use the
+//      nearest available boundary when beta lies outside the tabulated range.
+//   2) Classify the coarse grid.
+//   3) Identify boundary cells.
+//   4) Mark cells within a fixed parameter-space distance of the boundary.
+//   5) Map each fine cell to its nearest coarse cell.
 //
 // Every method of a given cell runs in the same job, on the same graph,
 // patterns, initial states and evolution seeds.
-//
-// Resume: if speedup_fine.csv already exists, its valid lines are kept and the
-// corresponding cells are not recomputed.
 
 #include <iostream>
 #include <iomanip>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <vector>
 #include <map>
-#include <set>
-#include <tuple>
 #include <memory>
 #include <limits>
 #include <fstream>
@@ -39,7 +35,6 @@
 #include <numeric>
 #include <type_traits>
 #include <omp.h>
-#include <atomic>
 
 using namespace std;
 
@@ -128,6 +123,9 @@ struct Stats {
 };
 
 Stats compute_stats(vector<double> v) {
+    if (v.empty())
+        throw runtime_error("cannot compute statistics from an empty sample");
+
     sort(v.begin(), v.end());
 
     const size_t n = v.size();
@@ -230,27 +228,6 @@ Csv read_csv(const string& path) {
             t.rows.push_back(split_line(line));
 
     return t;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Resume key: identifies a cell already computed
-
-using JobKey = tuple<int, long long, long long, long long, int>;
-
-static JobKey make_key(
-    int N,
-    double rho,
-    double alpha,
-    double beta,
-    int n_sweeps
-) {
-    return JobKey(
-        N,
-        llround(rho * 1e6),
-        llround(alpha * 1e6),
-        llround(beta * 1e6),
-        n_sweeps
-    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -368,6 +345,9 @@ BetaPlan plan_for_beta(
     const vector<pair<double, Boundary>>& v,
     double beta
 ) {
+    if (v.empty())
+        throw runtime_error("cannot build a beta plan from an empty boundary table");
+
     for (const auto& p : v)
         if (close_to(p.first, beta))
             return {
@@ -491,6 +471,20 @@ static vector<double> make_mixed_grid(
     return v;
 }
 
+static int nearest_index(
+    const vector<double>& g,
+    double v
+) {
+    int best = 0;
+
+    for (size_t c = 1; c < g.size(); ++c)
+        if (fabs(g[c] - v) <
+            fabs(g[best] - v) - 1e-9)
+            best = int(c);
+
+    return best;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Methods
 
@@ -547,38 +541,41 @@ int main() {
     vector<double> temperatures =
         make_decade_grid(0.01, 10);
 
-    // ── Boundary proximity (in number of FINE cells) ──────────────────────────
-    //
-    // Exact beta:                +/- near_rho_cells_exact, +/- near_alpha_cells_exact
-    // Interpolated/extrapolated: +/- near_rho_cells_approx, +/- near_alpha_cells_approx
+    // Coarse grid
 
-    const int near_rho_cells_exact = 5;
-    const int near_alpha_cells_exact = 4;
-    const int near_rho_cells_approx = 6;
-    const int near_alpha_cells_approx = 5;
+    const vector<double> rho_coarse = {
+        0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0
+    };
+
+    const vector<double> alpha_coarse = {
+        0.1, 0.2, 0.4, 0.6, 0.8, 1.0
+    };
+
+    // ── Boundary proximity ────────────────────────────────────────────────────
+    //
+    // The window is now expressed in parameter-space units.
+    //
+    // Fixed distances in parameter-space units (not coarse-cell counts).
+    // Exact beta: +/- 0.1 in rho and alpha.
+    // Interpolated/extrapolated beta: +/- 0.2 in rho and alpha.
+
+    const double near_rho_exact = 0.1;
+    const double near_alpha_exact = 0.1;
+    const double near_rho_approx = 0.2;
+    const double near_alpha_approx = 0.2;
+
+    // A single number of sweeps per N
 
     const int L_min = sizes.front();
-    const int N_min = 16 * 16;
+    const int N_min = L_min * L_min;
 
-    const int min_sweeps = 128;
-    const double sweep_power = -0.2;
+    const int min_sweeps = 16;
+    const double sweep_power = 1;
 
     // Benchmark parameters
-    const int base_sweeps = 1 << 9;
+
+    const int base_sweeps = 1 << 10;
     const int n_rep = 7;
-
-    // Facteurs bornés (chacun jusqu'à x2 -> x4 max à alpha=1, rho=1)
-    const double alpha_ref = 1.0;
-    const double rho_ref   = 1.0;
-    const double alpha_max_mult = 2.0;
-    const double rho_max_mult   = 2.0;
-    const double min_factor     = 0.25; // plancher pour éviter 0 ou très peu de sweeps en log
-
-    auto sweep_factor = [&](double alpha, double rho) {
-        const double fa = std::clamp(alpha / alpha_ref, min_factor, 1.0) * alpha_max_mult;
-        const double fr = std::clamp(rho   / rho_ref,   min_factor, 1.0) * rho_max_mult;
-        return std::clamp(fa * fr, min_factor * min_factor, alpha_max_mult * rho_max_mult);
-    };
 
     const bool print_maps = true;
     const bool dry_run = false;
@@ -619,6 +616,7 @@ int main() {
         double temperature;
         double rho;
         int run;
+        int P;
         int N_sweeps;
 
         bool do_nb[NK];
@@ -651,134 +649,308 @@ int main() {
     const int nr = int(rho_vals.size());
     const int na = int(alpha_vals.size());
 
+    const int ncr = int(rho_coarse.size());
+    const int nca = int(alpha_coarse.size());
+
+    // Fine cell -> coarse cell
+
+    vector<int> r_cell(nr);
+    vector<int> a_cell(na);
+
+    for (int i = 0; i < nr; ++i)
+        r_cell[i] = nearest_index(
+            rho_coarse, rho_vals[i]
+        );
+
+    for (int j = 0; j < na; ++j)
+        a_cell[j] = nearest_index(
+            alpha_coarse, alpha_vals[j]
+        );
+
     // Sizes in descending order
-    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
+
+    for (auto it = sizes.rbegin();
+         it != sizes.rend(); ++it) {
+
         const int L = *it;
         const int N = L * L;
-        const double scale_N = pow(static_cast<double>(N_min) / N, sweep_power);
+
+        const double scale =
+            pow(static_cast<double>(N_min) / N, sweep_power);
 
         for (int k = 0; k < NK; ++k) {
             if (use_kind[k] && !boundaries[k].count(N)) {
-                cerr << "Error [" << kind_name[k] << "]: N=" << N
+
+                cerr << "Error [" << kind_name[k]
+                     << "]: N=" << N
                      << " missing from the preliminary files\n";
+
                 return 1;
             }
         }
 
         // ── One plan per temperature ──────────────────────────────────────────
+
         vector<Plan> plans;
         plans.reserve(temperatures.size());
 
         for (double T : temperatures) {
+
             const double beta = 1.0 / T;
+
             Plan pl;
             pl.T = T;
 
             for (int k = 0; k < NK; ++k) {
-                pl.side[k].assign(nr, vector<int>(na, 0));
-                pl.near[k].assign(nr, vector<char>(na, 0));
-                if (!use_kind[k]) continue;
 
-                const BetaPlan P = plan_for_beta(boundaries[k].at(N), beta);
+                pl.side[k].assign(
+                    nr, vector<int>(na, 0)
+                );
+
+                pl.near[k].assign(
+                    nr, vector<char>(na, 0)
+                );
+
+                if (!use_kind[k])
+                    continue;
+
+                const BetaPlan P =
+                    plan_for_beta(boundaries[k].at(N), beta);
+
                 pl.source[k] = P.source;
 
-                const bool is_approx = string(P.source) != "exact";
-                const bool is_mean   = (P.beta_lo != P.beta_hi);
-                const int rho_win    = is_approx ? near_rho_cells_approx   : near_rho_cells_exact;
-                const int alpha_win  = is_approx ? near_alpha_cells_approx : near_alpha_cells_exact;
+                const bool is_approx =
+                    string(P.source) != "exact";
 
-                // ── Side of each fine cell ────────────────────────────────────
-                for (int i = 0; i < nr; ++i)
-                    for (int j = 0; j < na; ++j)
-                        pl.side[k][i][j] = side_planned(P, beta, rho_vals[i], alpha_vals[j]);
+                const bool is_mean =
+                    (P.beta_lo != P.beta_hi);
 
-                // ── Boundary cells on the fine grid ───────────────────────────
-                vector<vector<char>> bnd(nr, vector<char>(na, 0));
-                for (int i = 0; i < nr; ++i) {
-                    for (int j = 0; j < na; ++j) {
-                        bool b = (pl.side[k][i][j] == 0);
+                const double rho_window = is_approx
+                    ? near_rho_approx
+                    : near_rho_exact;
+
+                const double alpha_window = is_approx
+                    ? near_alpha_approx
+                    : near_alpha_exact;
+
+                // ── Side of each coarse cell ──────────────────────────────────
+
+                vector<vector<int>> cs(
+                    ncr, vector<int>(nca, 0)
+                );
+
+                for (int ic = 0; ic < ncr; ++ic)
+                    for (int jc = 0; jc < nca; ++jc)
+                        cs[ic][jc] = side_planned(
+                            P,
+                            beta,
+                            rho_coarse[ic],
+                            alpha_coarse[jc]
+                        );
+
+                // ── Boundary cells ───────────────────────────────────────────
+                //
+                // A cell is a boundary cell if:
+                //   - its side is unknown;
+                //   - or one of its 8 neighbours is on the other side.
+
+                vector<vector<char>> bnd(
+                    ncr, vector<char>(nca, 0)
+                );
+
+                for (int ic = 0; ic < ncr; ++ic) {
+                    for (int jc = 0; jc < nca; ++jc) {
+
+                        bool b = (cs[ic][jc] == 0);
+
                         for (int di = -1; di <= 1 && !b; ++di) {
                             for (int dj = -1; dj <= 1 && !b; ++dj) {
-                                const int ii = i + di, jj = j + dj;
-                                if (ii < 0 || ii >= nr || jj < 0 || jj >= na) continue;
-                                if (pl.side[k][ii][jj] != pl.side[k][i][j]) b = true;
+
+                                const int ii = ic + di;
+                                const int jj = jc + dj;
+
+                                if (ii < 0 || ii >= ncr ||
+                                    jj < 0 || jj >= nca)
+                                    continue;
+
+                                if (cs[ii][jj] != cs[ic][jc])
+                                    b = true;
                             }
                         }
-                        bnd[i][j] = b;
+
+                        bnd[ic][jc] = b;
                     }
                 }
 
-                // ── Near-boundary cells (fixed number of fine cells) ──────────
+                // ── Near-boundary cells ───────────────────────────────────────
+                //
+                // Unlike the previous implementation, the window is defined
+                // using distances in parameter space, not cell indices.
+                //
+                // This is important because alpha_coarse is non-uniform.
+                //
+                // A cell is near the boundary if at least one boundary cell
+                // satisfies BOTH distance conditions.
+
+                vector<vector<char>> nc(
+                    ncr, vector<char>(nca, 0)
+                );
+
+                for (int ic = 0; ic < ncr; ++ic) {
+                    for (int jc = 0; jc < nca; ++jc) {
+
+                        bool near_ = false;
+
+                        for (int ib = 0; ib < ncr && !near_; ++ib) {
+                            for (int jb = 0; jb < nca && !near_; ++jb) {
+
+                                if (!bnd[ib][jb])
+                                    continue;
+
+                                const double dr =
+                                    fabs(rho_coarse[ic] -
+                                         rho_coarse[ib]);
+
+                                const double da =
+                                    fabs(alpha_coarse[jc] -
+                                         alpha_coarse[jb]);
+
+                                if (dr <= rho_window + 1e-12 &&
+                                    da <= alpha_window + 1e-12) {
+
+                                    near_ = true;
+                                }
+                            }
+                        }
+
+                        nc[ic][jc] = near_;
+                    }
+                }
+
+                // ── Fine cells inherit their coarse classification ───────────
+
                 for (int i = 0; i < nr; ++i) {
                     for (int j = 0; j < na; ++j) {
-                        bool near_ = false;
-                        const int ib_lo = max(0, i - rho_win),   ib_hi = min(nr - 1, i + rho_win);
-                        const int jb_lo = max(0, j - alpha_win), jb_hi = min(na - 1, j + alpha_win);
-                        for (int ib = ib_lo; ib <= ib_hi && !near_; ++ib)
-                            for (int jb = jb_lo; jb <= jb_hi && !near_; ++jb)
-                                if (bnd[ib][jb]) near_ = true;
-                        pl.near[k][i][j] = near_;
+
+                        pl.side[k][i][j] =
+                            cs[r_cell[i]][a_cell[j]];
+
+                        pl.near[k][i][j] =
+                            nc[r_cell[i]][a_cell[j]];
                     }
                 }
 
                 // ── Print plan ────────────────────────────────────────────────
+
                 if (print_maps) {
-                    cout << "\n[" << kind_name[k] << "] N=" << N << " beta=" << beta
-                         << " (" << P.source
-                         << (is_mean ? " of beta=" + to_string(P.beta_lo) + " and " + to_string(P.beta_hi)
-                                     : ": beta=" + to_string(P.beta_lo))
-                         << ", window +-" << rho_win << " rho cells, +-" << alpha_win << " alpha cells)"
-                         << " B=both, o=overlaps, n=neighbors; rows=alpha (top=max), cols=rho\n";
+
+                    cout << "\n[" << kind_name[k]
+                         << "] N=" << N
+                         << " beta=" << beta
+                         << " (" << P.source;
+
+                    if (is_mean)
+                        cout << " of beta=" << P.beta_lo
+                             << " and " << P.beta_hi;
+                    else
+                        cout << ": beta=" << P.beta_lo;
+
+                    cout << ", window +-"
+                         << rho_window << " rho, +-"
+                         << alpha_window << " alpha"
+                         << " (parameter-space units))"
+                         << " B=both, o=overlaps, n=neighbors;"
+                         << " rows=alpha (top=max), cols=rho\n";
 
                     for (int j = na - 1; j >= 0; --j) {
-                        cout << "  " << setw(6) << alpha_vals[j] << " ";
-                        for (int i = 0; i < nr; ++i)
-                            cout << (pl.near[k][i][j] ? 'B' : (pl.side[k][i][j] > 0 ? 'o' : 'n'));
+
+                        cout << "  "
+                             << setw(6) << alpha_vals[j]
+                             << " ";
+
+                        for (int i = 0; i < nr; ++i) {
+
+                            cout << (
+                                pl.near[k][i][j]
+                                    ? 'B'
+                                    : (
+                                        pl.side[k][i][j] > 0
+                                            ? 'o'
+                                            : 'n'
+                                    )
+                            );
+                        }
+
                         cout << "\n";
                     }
                 }
             }
+
             plans.push_back(std::move(pl));
         }
 
-        // ── Jobs for this N (with N, alpha, rho sweep scaling) ───────────────
-        for (size_t ti = 0; ti < plans.size(); ++ti) {
-            const Plan& pl = plans[ti];
-            for (int j = 0; j < na; ++j) {
-                for (int i = 0; i < nr; ++i) {
-                    const double mult = sweep_factor(alpha_vals[j], rho_vals[i]);
-                    const int N_sweeps = std::max(
-                        min_sweeps,
-                        static_cast<int>(std::llround(base_sweeps * scale_N * mult))
-                    );
+        // ── Jobs: alpha -> T -> rho ───────────────────────────────────────────
 
-                    Job job{};
+        for (int j = 0; j < na; ++j) {
+
+            for (const Plan& pl : plans) {
+
+                for (int i = 0; i < nr; ++i) {
+
+                    const int P =
+                        static_cast<int>(round(N * alpha_vals[j]));
+
+                    const int k_requested =
+                        static_cast<int>(round(N * rho_vals[i]));
+
+                    // Do not clamp P or the number of neighbors to their minima.
+                    // Skip this parameter point unless both strict conditions hold.
+                    if (P <= P_min || k_requested <= k_min)
+                        continue;
+
+                    const int scaled_sw =
+                        static_cast<int>(
+                            round(base_sweeps * scale)
+                        );
+
+                    Job job;
+
                     job.L = L;
                     job.alpha = alpha_vals[j];
                     job.temperature = pl.T;
                     job.rho = rho_vals[i];
+
                     job.run = ++run;
-                    job.N_sweeps = N_sweeps;
+                    job.P = P;
 
-                    bool any_both = false, any_nb = false, any_ov = false;
+                    job.N_sweeps =
+                        max(min_sweeps, scaled_sw);
+
                     for (int k = 0; k < NK; ++k) {
-                        job.side[k]   = use_kind[k] ? pl.side[k][i][j] : 0;
-                        job.near[k]   = use_kind[k] ? pl.near[k][i][j] : 0;
-                        job.source[k] = use_kind[k] ? pl.source[k] : "";
-                        job.do_nb[k]  = use_kind[k] && (job.near[k] || job.side[k] <= 0);
-                        job.do_ov[k]  = use_kind[k] && (job.near[k] || job.side[k] >= 0);
 
-                        if (job.do_nb[k] && job.do_ov[k]) any_both = true;
-                        else if (job.do_nb[k]) any_nb = true;
-                        else if (job.do_ov[k]) any_ov = true;
-                    }
+                        job.near[k] = pl.near[k][i][j];
+                        job.side[k] = pl.side[k][i][j];
+                        job.source[k] = pl.source[k];
 
-                    if (any_both) {
-                        for (int k = 0; k < NK; ++k) if (job.do_nb[k] && job.do_ov[k]) ++n_both[k];
-                    } else if (any_nb) {
-                        for (int k = 0; k < NK; ++k) if (job.do_nb[k]) ++n_nb_only[k];
-                    } else if (any_ov) {
-                        for (int k = 0; k < NK; ++k) if (job.do_ov[k]) ++n_ov_only[k];
+                        job.do_nb[k] =
+                            use_kind[k] &&
+                            (job.near[k] || job.side[k] < 0);
+
+                        job.do_ov[k] =
+                            use_kind[k] &&
+                            (job.near[k] || job.side[k] > 0);
+
+                        if (!use_kind[k])
+                            continue;
+
+                        if (job.do_nb[k] && job.do_ov[k])
+                            ++n_both[k];
+
+                        else if (job.do_nb[k])
+                            ++n_nb_only[k];
+
+                        else
+                            ++n_ov_only[k];
                     }
 
                     jobs.push_back(job);
@@ -810,13 +982,13 @@ int main() {
         }
     );
 
-    const int nb_total = int(jobs.size());
+    const int nb_runs = int(jobs.size());
 
     long meas_tot = 0;
     long meas_max = 0;
 
     cout << "\n=============== \n"
-         << "Plan: " << nb_total << " cells\n";
+         << "Plan: " << nb_runs << " cells\n";
 
     for (int k = 0; k < NK; ++k) {
 
@@ -829,17 +1001,17 @@ int main() {
             n_ov_only[k];
 
         meas_tot += m;
-        meas_max += 2L * nb_total;
+        meas_max += 2L * nb_runs;
 
         cout << "  [" << setw(13) << kind_name[k]
              << "] both: " << n_both[k]
              << " | neighbors only: " << n_nb_only[k]
              << " | overlaps only: " << n_ov_only[k]
              << " | measurements: " << m
-             << " / " << 2L * nb_total
+             << " / " << 2L * nb_runs
              << " ("
              << fixed << setprecision(1)
-             << 100.0 * m / (2.0 * nb_total)
+             << (nb_runs > 0 ? 100.0 * m / (2.0 * nb_runs) : 0.0)
              << "%)\n"
              << defaultfloat << setprecision(6);
     }
@@ -854,17 +1026,30 @@ int main() {
          << "==============="
          << endl;
 
-    // ── Header ────────────────────────────────────────────────────────────────
+    if (nb_runs == 0) {
+        cout << "No jobs satisfy P > P_min and k_requested > k_min.\n";
+        return 0;
+    }
 
-    ostringstream hs;
+    if (dry_run)
+        return 0;
 
-    hs << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
+    // ── Output ────────────────────────────────────────────────────────────────
+
+    ofstream out(out_path);
+
+    if (!out) {
+        cerr << "cannot write " << out_path << "\n";
+        return 1;
+    }
+
+    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
 
     for (int k = 0; k < NK; ++k) {
         for (const char* m : {"neighbors", "overlaps"}) {
             for (const char* s : {"mean", "min", "max", "median"}) {
-                hs << ",t_" << kind_prefix[k]
-                   << "_" << m << "_" << s;
+                out << ",t_" << kind_prefix[k]
+                    << "_" << m << "_" << s;
             }
         }
     }
@@ -872,166 +1057,15 @@ int main() {
     for (int k = 0; k < NK; ++k) {
         const string p = kind_name[k];
 
-        hs << "," << p << "_beta_source"
-           << "," << p << "_near_boundary"
-           << "," << p << "_predicted";
+        out << "," << p << "_beta_source"
+            << "," << p << "_near_boundary"
+            << "," << p << "_predicted";
     }
 
-    const string header = hs.str();
-
-    const size_t n_fields_expected = split_line(header).size();
-    const size_t first_time_col = 8;
-    const size_t end_time_col = first_time_col + NK * 2 * 4;
-
-    // ── Resume: read the valid lines of an existing speedup_fine.csv ─────────
-
-    set<JobKey> done_keys;
-    vector<string> kept_lines;
-
-    {
-        ifstream in(out_path, ios::binary);
-
-        if (in) {
-            stringstream buf;
-            buf << in.rdbuf();
-            const string content = buf.str();
-
-            vector<string> lines;
-            size_t pos = 0;
-
-            while (pos < content.size()) {
-                const size_t nl = content.find('\n', pos);
-
-                if (nl == string::npos)
-                    break;   // last line without '\n' = truncated: dropped
-
-                lines.push_back(content.substr(pos, nl - pos));
-                pos = nl + 1;
-            }
-
-            // Never overwrite a file with another format
-            if (!lines.empty() && trim(lines[0]) != header) {
-                cerr << "Error: the header of " << out_path
-                     << " differs from the expected one; file left untouched\n";
-                return 1;
-            }
-
-            int dropped = 0;
-
-            for (size_t i = 1; i < lines.size(); ++i) {
-                const string& line = lines[i];
-                const vector<string> f = split_line(line);
-
-                if (f.size() != n_fields_expected) {
-                    ++dropped;
-                    continue;
-                }
-
-                try {
-                    const int N = stoi(f[0]);
-                    const double rho = stod(f[1]);
-                    const double alpha = stod(f[2]);
-                    const double beta = stod(f[4]);
-                    const int n_sweeps = stoi(f[6]);
-
-                    // All timing fields must be numbers (nan included)
-                    for (size_t c = first_time_col; c < end_time_col; ++c)
-                        (void)stod(f[c]);
-
-                    done_keys.insert(
-                        make_key(N, rho, alpha, beta, n_sweeps)
-                    );
-
-                    kept_lines.push_back(line);
-                }
-                catch (...) {
-                    ++dropped;
-                }
-            }
-
-            cout << "Resume: " << kept_lines.size()
-                 << " valid lines read from " << out_path
-                 << " (" << dropped << " invalid line(s) ignored)\n";
-        }
-        else {
-            cout << "No " << out_path << " found: starting from scratch\n";
-        }
-    }
-
-    // Remove the jobs already done (job.run, hence the seeds, is unchanged)
-
-    jobs.erase(
-        remove_if(
-            jobs.begin(),
-            jobs.end(),
-            [&](const Job& j) {
-                return done_keys.count(
-                    make_key(
-                        j.L * j.L,
-                        j.rho,
-                        j.alpha,
-                        1.0 / j.temperature,
-                        j.N_sweeps
-                    )
-                ) > 0;
-            }
-        ),
-        jobs.end()
-    );
-
-    const int nb_runs = int(jobs.size());
-
-    cout << "Jobs to run: " << nb_runs
-         << " / " << nb_total << endl;
-
-    if (dry_run)
-        return 0;
-
-    if (nb_runs == 0) {
-        cout << "Nothing to do.\n";
-        return 0;
-    }
-
-    // ── Output ────────────────────────────────────────────────────────────────
-    //
-    // The kept lines are first written to a temporary file, which then replaces
-    // the old one: no data is lost if the program is stopped during this step.
-
-    const string tmp_path = out_path + ".tmp";
-
-    {
-        ofstream tmp(tmp_path);
-
-        tmp << header << "\n";
-
-        for (const string& l : kept_lines)
-            tmp << l << "\n";
-
-        tmp.close();
-
-        if (!tmp) {
-            cerr << "cannot write " << tmp_path << "\n";
-            return 1;
-        }
-    }
-
-    if (rename(tmp_path.c_str(), out_path.c_str()) != 0) {
-        cerr << "cannot replace " << out_path << "\n";
-        return 1;
-    }
-
-    ofstream out(out_path, ios::app);
-
-    if (!out) {
-        cerr << "cannot write " << out_path << "\n";
-        return 1;
-    }
-
-    out << setprecision(10);
+    out << "\n" << setprecision(10);
+    out.flush();
 
     auto start_all = chrono::steady_clock::now();
-
-    atomic<int> done_runs{0};
 
     #pragma omp parallel for schedule(dynamic)
     for (int job_id = 0; job_id < nb_runs; ++job_id) {
@@ -1042,8 +1076,7 @@ int main() {
 
         const double beta = 1.0 / job.temperature;
 
-        const int P =
-            static_cast<int>(round(N * job.alpha));
+        const int P = job.P;
 
         const double rho = job.rho;
 
@@ -1386,6 +1419,7 @@ int main() {
             }
 
             for (int k = 0; k < NK; ++k) {
+
                 out << ","
                     << job.source[k]
                     << ","
@@ -1397,25 +1431,17 @@ int main() {
             out << "\n";
             out.flush();
 
-            const int done = done_runs.fetch_add(1) + 1;
-            const double elapsed = chrono::duration<double>(
-                chrono::steady_clock::now() - start_all
-            ).count();
-            const double eta = (elapsed / done) * (nb_runs - done);
-
-            // Displayed counter: starts at 0, in order of completion
-            cout << "Run " << done - 1
+            cout << "Run " << job.run
                  << "/" << nb_runs
-                 << " (id=" << job.run
-                 << ", N=" << N
+                 << " (N=" << N
                  << ", rho=" << rho
                  << ", alpha=" << job.alpha
                  << ", beta=" << beta
                  << ", k=" << k_eff
-                 << ", N_sweeps=" << job.N_sweeps
                  << ") median:";
 
             for (int k = 0; k < NK; ++k) {
+
                 if (!use_kind[k])
                     continue;
 
@@ -1427,9 +1453,9 @@ int main() {
                      << "s]";
             }
 
-            cout << " | ETA=" << fixed << setprecision(1) << eta << "s"
-                 << defaultfloat << setprecision(6)
-                 << " | thread=" << omp_get_thread_num() << endl;
+            cout << " | thread="
+                 << omp_get_thread_num()
+                 << "\n";
         }
 
         gsl_rng_free(ran);
