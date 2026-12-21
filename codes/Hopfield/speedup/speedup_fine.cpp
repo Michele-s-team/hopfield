@@ -15,13 +15,19 @@
 //
 // Every method of a given cell runs in the same job, on the same graph,
 // patterns, initial states and evolution seeds.
+//
+// Resume: if speedup_fine.csv already exists, its valid lines are kept and the
+// corresponding cells are not recomputed.
 
 #include <iostream>
 #include <iomanip>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <vector>
 #include <map>
+#include <set>
+#include <tuple>
 #include <memory>
 #include <limits>
 #include <fstream>
@@ -224,6 +230,27 @@ Csv read_csv(const string& path) {
             t.rows.push_back(split_line(line));
 
     return t;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Resume key: identifies a cell already computed
+
+using JobKey = tuple<int, long long, long long, long long, int>;
+
+static JobKey make_key(
+    int N,
+    double rho,
+    double alpha,
+    double beta,
+    int n_sweeps
+) {
+    return JobKey(
+        N,
+        llround(rho * 1e6),
+        llround(alpha * 1e6),
+        llround(beta * 1e6),
+        n_sweeps
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -887,13 +914,13 @@ int main() {
         }
     );
 
-    const int nb_runs = int(jobs.size());
+    const int nb_total = int(jobs.size());
 
     long meas_tot = 0;
     long meas_max = 0;
 
     cout << "\n=============== \n"
-         << "Plan: " << nb_runs << " cells\n";
+         << "Plan: " << nb_total << " cells\n";
 
     for (int k = 0; k < NK; ++k) {
 
@@ -906,17 +933,17 @@ int main() {
             n_ov_only[k];
 
         meas_tot += m;
-        meas_max += 2L * nb_runs;
+        meas_max += 2L * nb_total;
 
         cout << "  [" << setw(13) << kind_name[k]
              << "] both: " << n_both[k]
              << " | neighbors only: " << n_nb_only[k]
              << " | overlaps only: " << n_ov_only[k]
              << " | measurements: " << m
-             << " / " << 2L * nb_runs
+             << " / " << 2L * nb_total
              << " ("
              << fixed << setprecision(1)
-             << 100.0 * m / (2.0 * nb_runs)
+             << 100.0 * m / (2.0 * nb_total)
              << "%)\n"
              << defaultfloat << setprecision(6);
     }
@@ -931,25 +958,17 @@ int main() {
          << "==============="
          << endl;
 
-    if (dry_run)
-        return 0;
+    // ── Header ────────────────────────────────────────────────────────────────
 
-    // ── Output ────────────────────────────────────────────────────────────────
+    ostringstream hs;
 
-    ofstream out(out_path);
-
-    if (!out) {
-        cerr << "cannot write " << out_path << "\n";
-        return 1;
-    }
-
-    out << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
+    hs << "N,rho,alpha,P,beta,k_eff,n_sweeps,n_rep";
 
     for (int k = 0; k < NK; ++k) {
         for (const char* m : {"neighbors", "overlaps"}) {
             for (const char* s : {"mean", "min", "max", "median"}) {
-                out << ",t_" << kind_prefix[k]
-                    << "_" << m << "_" << s;
+                hs << ",t_" << kind_prefix[k]
+                   << "_" << m << "_" << s;
             }
         }
     }
@@ -957,13 +976,162 @@ int main() {
     for (int k = 0; k < NK; ++k) {
         const string p = kind_name[k];
 
-        out << "," << p << "_beta_source"
-            << "," << p << "_near_boundary"
-            << "," << p << "_predicted";
+        hs << "," << p << "_beta_source"
+           << "," << p << "_near_boundary"
+           << "," << p << "_predicted";
     }
 
-    out << "\n" << setprecision(10);
-    out.flush();
+    const string header = hs.str();
+
+    const size_t n_fields_expected = split_line(header).size();
+    const size_t first_time_col = 8;
+    const size_t end_time_col = first_time_col + NK * 2 * 4;
+
+    // ── Resume: read the valid lines of an existing speedup_fine.csv ─────────
+
+    set<JobKey> done_keys;
+    vector<string> kept_lines;
+
+    {
+        ifstream in(out_path, ios::binary);
+
+        if (in) {
+            stringstream buf;
+            buf << in.rdbuf();
+            const string content = buf.str();
+
+            vector<string> lines;
+            size_t pos = 0;
+
+            while (pos < content.size()) {
+                const size_t nl = content.find('\n', pos);
+
+                if (nl == string::npos)
+                    break;   // last line without '\n' = truncated: dropped
+
+                lines.push_back(content.substr(pos, nl - pos));
+                pos = nl + 1;
+            }
+
+            // Never overwrite a file with another format
+            if (!lines.empty() && trim(lines[0]) != header) {
+                cerr << "Error: the header of " << out_path
+                     << " differs from the expected one; file left untouched\n";
+                return 1;
+            }
+
+            int dropped = 0;
+
+            for (size_t i = 1; i < lines.size(); ++i) {
+                const string& line = lines[i];
+                const vector<string> f = split_line(line);
+
+                if (f.size() != n_fields_expected) {
+                    ++dropped;
+                    continue;
+                }
+
+                try {
+                    const int N = stoi(f[0]);
+                    const double rho = stod(f[1]);
+                    const double alpha = stod(f[2]);
+                    const double beta = stod(f[4]);
+                    const int n_sweeps = stoi(f[6]);
+
+                    // All timing fields must be numbers (nan included)
+                    for (size_t c = first_time_col; c < end_time_col; ++c)
+                        (void)stod(f[c]);
+
+                    done_keys.insert(
+                        make_key(N, rho, alpha, beta, n_sweeps)
+                    );
+
+                    kept_lines.push_back(line);
+                }
+                catch (...) {
+                    ++dropped;
+                }
+            }
+
+            cout << "Resume: " << kept_lines.size()
+                 << " valid lines read from " << out_path
+                 << " (" << dropped << " invalid line(s) ignored)\n";
+        }
+        else {
+            cout << "No " << out_path << " found: starting from scratch\n";
+        }
+    }
+
+    // Remove the jobs already done (job.run, hence the seeds, is unchanged)
+
+    jobs.erase(
+        remove_if(
+            jobs.begin(),
+            jobs.end(),
+            [&](const Job& j) {
+                return done_keys.count(
+                    make_key(
+                        j.L * j.L,
+                        j.rho,
+                        j.alpha,
+                        1.0 / j.temperature,
+                        j.N_sweeps
+                    )
+                ) > 0;
+            }
+        ),
+        jobs.end()
+    );
+
+    const int nb_runs = int(jobs.size());
+
+    cout << "Jobs to run: " << nb_runs
+         << " / " << nb_total << endl;
+
+    if (dry_run)
+        return 0;
+
+    if (nb_runs == 0) {
+        cout << "Nothing to do.\n";
+        return 0;
+    }
+
+    // ── Output ────────────────────────────────────────────────────────────────
+    //
+    // The kept lines are first written to a temporary file, which then replaces
+    // the old one: no data is lost if the program is stopped during this step.
+
+    const string tmp_path = out_path + ".tmp";
+
+    {
+        ofstream tmp(tmp_path);
+
+        tmp << header << "\n";
+
+        for (const string& l : kept_lines)
+            tmp << l << "\n";
+
+        tmp.close();
+
+        if (!tmp) {
+            cerr << "cannot write " << tmp_path << "\n";
+            return 1;
+        }
+    }
+
+    if (rename(tmp_path.c_str(), out_path.c_str()) != 0) {
+        cerr << "cannot replace " << out_path << "\n";
+        return 1;
+    }
+
+    ofstream out(out_path, ios::app);
+
+    if (!out) {
+        cerr << "cannot write " << out_path << "\n";
+        return 1;
+    }
+
+    out << setprecision(10);
 
     auto start_all = chrono::steady_clock::now();
 
@@ -1337,11 +1505,13 @@ int main() {
             const double elapsed = chrono::duration<double>(
                 chrono::steady_clock::now() - start_all
             ).count();
-            const double eta = (done > 0) ? (elapsed / done) * (nb_runs - done) : 0.0;
+            const double eta = (elapsed / done) * (nb_runs - done);
 
-            cout << "Run " << job.run
+            // Displayed counter: starts at 0, in order of completion
+            cout << "Run " << done - 1
                  << "/" << nb_runs
-                 << " (N=" << N
+                 << " (id=" << job.run
+                 << ", N=" << N
                  << ", rho=" << rho
                  << ", alpha=" << job.alpha
                  << ", beta=" << beta
@@ -1363,7 +1533,7 @@ int main() {
 
             cout << " | ETA=" << fixed << setprecision(1) << eta << "s"
                  << defaultfloat << setprecision(6)
-                 << " | thread=" << omp_get_thread_num() << "\n";
+                 << " | thread=" << omp_get_thread_num() << endl;
         }
 
         gsl_rng_free(ran);
