@@ -561,7 +561,7 @@ int main() {
     const int N_min = 16 * 16;
 
     const int min_sweeps = 128;
-    const double sweep_power = -0.5;
+    const double sweep_power = -0.2;
 
     // Benchmark parameters
     const int base_sweeps = 1 << 9;
