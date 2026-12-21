@@ -544,7 +544,7 @@ int main() {
     const int n_rep = 7;
 
     const bool print_maps = true;
-    const bool dry_run = true;
+    const bool dry_run = false;
 
     sort(alpha_vals.begin(), alpha_vals.end());
     sort(rho_vals.begin(), rho_vals.end());
