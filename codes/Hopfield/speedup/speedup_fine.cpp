@@ -536,7 +536,7 @@ int main() {
     const int N_min = L_min * L_min;
 
     const int min_sweeps = 32;
-    const double sweep_power = 1;
+    const double sweep_power = 0.2;
 
     // Benchmark parameters
 
@@ -1346,6 +1346,7 @@ int main() {
                  << ", alpha=" << job.alpha
                  << ", beta=" << beta
                  << ", k=" << k_eff
+                 << ", N_sweeps=" << job.N_sweeps
                  << ") median:";
 
             for (int k = 0; k < NK; ++k) {
