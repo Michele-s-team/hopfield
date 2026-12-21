@@ -560,7 +560,7 @@ int main() {
     // A single number of sweeps per N
 
     const int L_min = sizes.front();
-    const int N_min = L_min * L_min;
+    const int N_min = 16*16;
 
     const int min_sweeps = 32;
     const double sweep_power = -0.5;
