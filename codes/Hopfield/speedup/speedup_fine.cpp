@@ -553,10 +553,10 @@ int main() {
     // Exact beta: +/- 0.1 in rho and alpha.
     // Interpolated/extrapolated beta: +/- 0.2 in rho and alpha.
 
-    const double near_rho_exact = 0.15;
-    const double near_alpha_exact = 0.1;
-    const double near_rho_approx = 0.2;
-    const double near_alpha_approx = 0.15;
+    const double near_rho_exact = 0.1;
+    const double near_alpha_exact = 0.05;
+    const double near_rho_approx = 0.15;
+    const double near_alpha_approx = 0.1;
 
     // A single number of sweeps per N
 
@@ -572,7 +572,7 @@ int main() {
     const int n_rep = 7;
 
     const bool print_maps = true;
-    const bool dry_run = false;
+    const bool dry_run = true;
 
     sort(alpha_vals.begin(), alpha_vals.end());
     sort(rho_vals.begin(), rho_vals.end());
