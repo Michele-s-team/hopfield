@@ -3,16 +3,15 @@
 // Fine-grid benchmark "neighbors vs overlaps" for the three methods
 // (nobits_indep, nobits_shared, bits), driven by the outputs of fit_boundary.py.
 //
-// The proximity to the boundary is defined in PARAMETER SPACE, not in number
-// of coarse cells. The reference steps are the first intervals of the coarse
-// grids. Thus the physical window remains constant even for non-uniform grids.
+// The proximity to the boundary is defined directly on the FINE grid in number
+// of fine cells, with separate windows for exact beta and interpolated/
+// extrapolated beta.
 //
 // For each (N, beta):
 //   1) Read or interpolate the preliminary boundary.
-//   2) Classify the coarse grid.
-//   3) Identify boundary cells.
-//   4) Mark cells within a fixed parameter-space distance of the boundary.
-//   5) Map each fine cell to its nearest coarse cell.
+//   2) Classify every fine cell.
+//   3) Identify fine boundary cells (unknown side or 8-neighbor sign change).
+//   4) Mark fine cells within a fixed number of fine cells of any boundary cell.
 //
 // Every method of a given cell runs in the same job, on the same graph,
 // patterns, initial states and evolution seeds.
@@ -465,20 +464,6 @@ static vector<double> make_mixed_grid(
     return v;
 }
 
-static int nearest_index(
-    const vector<double>& g,
-    double v
-) {
-    int best = 0;
-
-    for (size_t c = 1; c < g.size(); ++c)
-        if (fabs(g[c] - v) <
-            fabs(g[best] - v) - 1e-9)
-            best = int(c);
-
-    return best;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Methods
 
@@ -535,28 +520,15 @@ int main() {
     vector<double> temperatures =
         make_decade_grid(0.01, 10);
 
-    // Coarse grid
-
-    const vector<double> rho_coarse = {
-        0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0
-    };
-
-    const vector<double> alpha_coarse = {
-        0.1, 0.2, 0.4, 0.6, 0.8, 1.0
-    };
-
-    // ── Boundary proximity ────────────────────────────────────────────────────
+    // ── Boundary proximity (in number of FINE cells) ──────────────────────────
     //
-    // The window is now expressed in parameter-space units.
-    //
-    // Fixed distances in parameter-space units (not coarse-cell counts).
-    // Exact beta: +/- 0.1 in rho and alpha.
-    // Interpolated/extrapolated beta: +/- 0.2 in rho and alpha.
+    // Exact beta:                +/- near_rho_cells_exact, +/- near_alpha_cells_exact
+    // Interpolated/extrapolated: +/- near_rho_cells_approx, +/- near_alpha_cells_approx
 
-    const double near_rho_exact = 0.1;
-    const double near_alpha_exact = 0.05;
-    const double near_rho_approx = 0.15;
-    const double near_alpha_approx = 0.1;
+    const int near_rho_cells_exact = 3;
+    const int near_alpha_cells_exact = 2;
+    const int near_rho_cells_approx = 4;
+    const int near_alpha_cells_approx = 3;
 
     // A single number of sweeps per N
 
@@ -642,24 +614,6 @@ int main() {
     const int nr = int(rho_vals.size());
     const int na = int(alpha_vals.size());
 
-    const int ncr = int(rho_coarse.size());
-    const int nca = int(alpha_coarse.size());
-
-    // Fine cell -> coarse cell
-
-    vector<int> r_cell(nr);
-    vector<int> a_cell(na);
-
-    for (int i = 0; i < nr; ++i)
-        r_cell[i] = nearest_index(
-            rho_coarse, rho_vals[i]
-        );
-
-    for (int j = 0; j < na; ++j)
-        a_cell[j] = nearest_index(
-            alpha_coarse, alpha_vals[j]
-        );
-
     // Sizes in descending order
 
     for (auto it = sizes.rbegin();
@@ -718,118 +672,83 @@ int main() {
                 const bool is_mean =
                     (P.beta_lo != P.beta_hi);
 
-                const double rho_window = is_approx
-                    ? near_rho_approx
-                    : near_rho_exact;
+                const int rho_win = is_approx
+                    ? near_rho_cells_approx
+                    : near_rho_cells_exact;
 
-                const double alpha_window = is_approx
-                    ? near_alpha_approx
-                    : near_alpha_exact;
+                const int alpha_win = is_approx
+                    ? near_alpha_cells_approx
+                    : near_alpha_cells_exact;
 
-                // ── Side of each coarse cell ──────────────────────────────────
+                // ── Side of each fine cell ────────────────────────────────────
 
-                vector<vector<int>> cs(
-                    ncr, vector<int>(nca, 0)
-                );
-
-                for (int ic = 0; ic < ncr; ++ic)
-                    for (int jc = 0; jc < nca; ++jc)
-                        cs[ic][jc] = side_planned(
+                for (int i = 0; i < nr; ++i)
+                    for (int j = 0; j < na; ++j)
+                        pl.side[k][i][j] = side_planned(
                             P,
                             beta,
-                            rho_coarse[ic],
-                            alpha_coarse[jc]
+                            rho_vals[i],
+                            alpha_vals[j]
                         );
 
-                // ── Boundary cells ───────────────────────────────────────────
+                // ── Boundary cells on the fine grid ───────────────────────────
                 //
                 // A cell is a boundary cell if:
                 //   - its side is unknown;
                 //   - or one of its 8 neighbours is on the other side.
 
                 vector<vector<char>> bnd(
-                    ncr, vector<char>(nca, 0)
+                    nr, vector<char>(na, 0)
                 );
-
-                for (int ic = 0; ic < ncr; ++ic) {
-                    for (int jc = 0; jc < nca; ++jc) {
-
-                        bool b = (cs[ic][jc] == 0);
-
-                        for (int di = -1; di <= 1 && !b; ++di) {
-                            for (int dj = -1; dj <= 1 && !b; ++dj) {
-
-                                const int ii = ic + di;
-                                const int jj = jc + dj;
-
-                                if (ii < 0 || ii >= ncr ||
-                                    jj < 0 || jj >= nca)
-                                    continue;
-
-                                if (cs[ii][jj] != cs[ic][jc])
-                                    b = true;
-                            }
-                        }
-
-                        bnd[ic][jc] = b;
-                    }
-                }
-
-                // ── Near-boundary cells ───────────────────────────────────────
-                //
-                // Unlike the previous implementation, the window is defined
-                // using distances in parameter space, not cell indices.
-                //
-                // This is important because alpha_coarse is non-uniform.
-                //
-                // A cell is near the boundary if at least one boundary cell
-                // satisfies BOTH distance conditions.
-
-                vector<vector<char>> nc(
-                    ncr, vector<char>(nca, 0)
-                );
-
-                for (int ic = 0; ic < ncr; ++ic) {
-                    for (int jc = 0; jc < nca; ++jc) {
-
-                        bool near_ = false;
-
-                        for (int ib = 0; ib < ncr && !near_; ++ib) {
-                            for (int jb = 0; jb < nca && !near_; ++jb) {
-
-                                if (!bnd[ib][jb])
-                                    continue;
-
-                                const double dr =
-                                    fabs(rho_coarse[ic] -
-                                         rho_coarse[ib]);
-
-                                const double da =
-                                    fabs(alpha_coarse[jc] -
-                                         alpha_coarse[jb]);
-
-                                if (dr <= rho_window + 1e-12 &&
-                                    da <= alpha_window + 1e-12) {
-
-                                    near_ = true;
-                                }
-                            }
-                        }
-
-                        nc[ic][jc] = near_;
-                    }
-                }
-
-                // ── Fine cells inherit their coarse classification ───────────
 
                 for (int i = 0; i < nr; ++i) {
                     for (int j = 0; j < na; ++j) {
 
-                        pl.side[k][i][j] =
-                            cs[r_cell[i]][a_cell[j]];
+                        bool b = (pl.side[k][i][j] == 0);
 
-                        pl.near[k][i][j] =
-                            nc[r_cell[i]][a_cell[j]];
+                        for (int di = -1; di <= 1 && !b; ++di) {
+                            for (int dj = -1; dj <= 1 && !b; ++dj) {
+
+                                const int ii = i + di;
+                                const int jj = j + dj;
+
+                                if (ii < 0 || ii >= nr ||
+                                    jj < 0 || jj >= na)
+                                    continue;
+
+                                if (pl.side[k][ii][jj] != pl.side[k][i][j])
+                                    b = true;
+                            }
+                        }
+
+                        bnd[i][j] = b;
+                    }
+                }
+
+                // ── Near-boundary cells (fixed number of fine cells) ──────────
+                //
+                // A fine cell (i, j) is near the boundary if there exists a
+                // boundary cell (ib, jb) with:
+                //   |i - ib| <= rho_win  AND  |j - jb| <= alpha_win
+
+                for (int i = 0; i < nr; ++i) {
+                    for (int j = 0; j < na; ++j) {
+
+                        bool near_ = false;
+
+                        const int ib_lo = max(0, i - rho_win);
+                        const int ib_hi = min(nr - 1, i + rho_win);
+                        const int jb_lo = max(0, j - alpha_win);
+                        const int jb_hi = min(na - 1, j + alpha_win);
+
+                        for (int ib = ib_lo; ib <= ib_hi && !near_; ++ib) {
+                            for (int jb = jb_lo; jb <= jb_hi && !near_; ++jb) {
+                                if (bnd[ib][jb])
+                                    near_ = true;
+                            }
+                        }
+
+                        pl.near[k][i][j] = near_;
                     }
                 }
 
@@ -849,9 +768,8 @@ int main() {
                         cout << ": beta=" << P.beta_lo;
 
                     cout << ", window +-"
-                         << rho_window << " rho, +-"
-                         << alpha_window << " alpha"
-                         << " (parameter-space units))"
+                         << rho_win << " rho cells, +-"
+                         << alpha_win << " alpha cells)"
                          << " B=both, o=overlaps, n=neighbors;"
                          << " rows=alpha (top=max), cols=rho\n";
 
