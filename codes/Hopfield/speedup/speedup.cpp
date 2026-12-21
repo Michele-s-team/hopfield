@@ -104,7 +104,7 @@ static JobKey make_key(int N, double rho, double alpha, double T, int n_sweeps) 
 
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
-    vector<int>    sizes        = {16, 20, 24, 28, 32};
+    vector<int>    sizes        = {/*16, 20, 24, 28,*/ 32};
     vector<double> alpha_vals   = {0.1, 0.2, 0.4, 0.6, 0.8, 1.0};
     vector<double> rho_vals     = {0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0};
     vector<double> temperatures = {0.01, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1, 2, 5, 10};
@@ -145,6 +145,17 @@ int main() {
                         jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
                     }
     }
+
+    // Execution order (schedule(dynamic) takes the jobs in list order):
+    // N descending, then n_sweeps descending, then alpha descending, then rho descending.
+    // `run` was assigned above, so seeds are unchanged; ties keep the original order (run ascending).
+    stable_sort(jobs.begin(), jobs.end(), [](const Job& a, const Job& b) {
+        if (a.L        != b.L)        return a.L        > b.L;
+        if (a.N_sweeps != b.N_sweeps) return a.N_sweeps > b.N_sweeps;
+        if (a.alpha    != b.alpha)    return a.alpha    > b.alpha;
+        if (a.rho      != b.rho)      return a.rho      > b.rho;
+        return a.run < b.run;
+    });
 
     const int nb_total = jobs.size();   // 6930, kept for display
 
