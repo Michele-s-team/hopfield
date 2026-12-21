@@ -557,18 +557,28 @@ int main() {
     const int near_rho_cells_approx = 6;
     const int near_alpha_cells_approx = 5;
 
-    // A single number of sweeps per N
-
     const int L_min = sizes.front();
-    const int N_min = 16*16;
+    const int N_min = 16 * 16;
 
-    const int min_sweeps = 32;
+    const int min_sweeps = 128;
     const double sweep_power = -0.5;
 
     // Benchmark parameters
-
     const int base_sweeps = 1 << 9;
     const int n_rep = 7;
+
+    // Facteurs bornés (chacun jusqu'à x2 -> x4 max à alpha=1, rho=1)
+    const double alpha_ref = 1.0;
+    const double rho_ref   = 1.0;
+    const double alpha_max_mult = 2.0;
+    const double rho_max_mult   = 2.0;
+    const double min_factor     = 0.25; // plancher pour éviter 0 ou très peu de sweeps en log
+
+    auto sweep_factor = [&](double alpha, double rho) {
+        const double fa = std::clamp(alpha / alpha_ref, min_factor, 1.0) * alpha_max_mult;
+        const double fr = std::clamp(rho   / rho_ref,   min_factor, 1.0) * rho_max_mult;
+        return std::clamp(fa * fr, min_factor * min_factor, alpha_max_mult * rho_max_mult);
+    };
 
     const bool print_maps = true;
     const bool dry_run = false;
@@ -642,247 +652,133 @@ int main() {
     const int na = int(alpha_vals.size());
 
     // Sizes in descending order
-
-    for (auto it = sizes.rbegin();
-         it != sizes.rend(); ++it) {
-
+    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
         const int L = *it;
         const int N = L * L;
-
-        const double scale =
-            pow(static_cast<double>(N_min) / N, sweep_power);
+        const double scale_N = pow(static_cast<double>(N_min) / N, sweep_power);
 
         for (int k = 0; k < NK; ++k) {
             if (use_kind[k] && !boundaries[k].count(N)) {
-
-                cerr << "Error [" << kind_name[k]
-                     << "]: N=" << N
+                cerr << "Error [" << kind_name[k] << "]: N=" << N
                      << " missing from the preliminary files\n";
-
                 return 1;
             }
         }
 
         // ── One plan per temperature ──────────────────────────────────────────
-
         vector<Plan> plans;
         plans.reserve(temperatures.size());
 
         for (double T : temperatures) {
-
             const double beta = 1.0 / T;
-
             Plan pl;
             pl.T = T;
 
             for (int k = 0; k < NK; ++k) {
+                pl.side[k].assign(nr, vector<int>(na, 0));
+                pl.near[k].assign(nr, vector<char>(na, 0));
+                if (!use_kind[k]) continue;
 
-                pl.side[k].assign(
-                    nr, vector<int>(na, 0)
-                );
-
-                pl.near[k].assign(
-                    nr, vector<char>(na, 0)
-                );
-
-                if (!use_kind[k])
-                    continue;
-
-                const BetaPlan P =
-                    plan_for_beta(boundaries[k].at(N), beta);
-
+                const BetaPlan P = plan_for_beta(boundaries[k].at(N), beta);
                 pl.source[k] = P.source;
 
-                const bool is_approx =
-                    string(P.source) != "exact";
-
-                const bool is_mean =
-                    (P.beta_lo != P.beta_hi);
-
-                const int rho_win = is_approx
-                    ? near_rho_cells_approx
-                    : near_rho_cells_exact;
-
-                const int alpha_win = is_approx
-                    ? near_alpha_cells_approx
-                    : near_alpha_cells_exact;
+                const bool is_approx = string(P.source) != "exact";
+                const bool is_mean   = (P.beta_lo != P.beta_hi);
+                const int rho_win    = is_approx ? near_rho_cells_approx   : near_rho_cells_exact;
+                const int alpha_win  = is_approx ? near_alpha_cells_approx : near_alpha_cells_exact;
 
                 // ── Side of each fine cell ────────────────────────────────────
-
                 for (int i = 0; i < nr; ++i)
                     for (int j = 0; j < na; ++j)
-                        pl.side[k][i][j] = side_planned(
-                            P,
-                            beta,
-                            rho_vals[i],
-                            alpha_vals[j]
-                        );
+                        pl.side[k][i][j] = side_planned(P, beta, rho_vals[i], alpha_vals[j]);
 
                 // ── Boundary cells on the fine grid ───────────────────────────
-                //
-                // A cell is a boundary cell if:
-                //   - its side is unknown;
-                //   - or one of its 8 neighbours is on the other side.
-
-                vector<vector<char>> bnd(
-                    nr, vector<char>(na, 0)
-                );
-
+                vector<vector<char>> bnd(nr, vector<char>(na, 0));
                 for (int i = 0; i < nr; ++i) {
                     for (int j = 0; j < na; ++j) {
-
                         bool b = (pl.side[k][i][j] == 0);
-
                         for (int di = -1; di <= 1 && !b; ++di) {
                             for (int dj = -1; dj <= 1 && !b; ++dj) {
-
-                                const int ii = i + di;
-                                const int jj = j + dj;
-
-                                if (ii < 0 || ii >= nr ||
-                                    jj < 0 || jj >= na)
-                                    continue;
-
-                                if (pl.side[k][ii][jj] != pl.side[k][i][j])
-                                    b = true;
+                                const int ii = i + di, jj = j + dj;
+                                if (ii < 0 || ii >= nr || jj < 0 || jj >= na) continue;
+                                if (pl.side[k][ii][jj] != pl.side[k][i][j]) b = true;
                             }
                         }
-
                         bnd[i][j] = b;
                     }
                 }
 
                 // ── Near-boundary cells (fixed number of fine cells) ──────────
-                //
-                // A fine cell (i, j) is near the boundary if there exists a
-                // boundary cell (ib, jb) with:
-                //   |i - ib| <= rho_win  AND  |j - jb| <= alpha_win
-
                 for (int i = 0; i < nr; ++i) {
                     for (int j = 0; j < na; ++j) {
-
                         bool near_ = false;
-
-                        const int ib_lo = max(0, i - rho_win);
-                        const int ib_hi = min(nr - 1, i + rho_win);
-                        const int jb_lo = max(0, j - alpha_win);
-                        const int jb_hi = min(na - 1, j + alpha_win);
-
-                        for (int ib = ib_lo; ib <= ib_hi && !near_; ++ib) {
-                            for (int jb = jb_lo; jb <= jb_hi && !near_; ++jb) {
-                                if (bnd[ib][jb])
-                                    near_ = true;
-                            }
-                        }
-
+                        const int ib_lo = max(0, i - rho_win),   ib_hi = min(nr - 1, i + rho_win);
+                        const int jb_lo = max(0, j - alpha_win), jb_hi = min(na - 1, j + alpha_win);
+                        for (int ib = ib_lo; ib <= ib_hi && !near_; ++ib)
+                            for (int jb = jb_lo; jb <= jb_hi && !near_; ++jb)
+                                if (bnd[ib][jb]) near_ = true;
                         pl.near[k][i][j] = near_;
                     }
                 }
 
                 // ── Print plan ────────────────────────────────────────────────
-
                 if (print_maps) {
-
-                    cout << "\n[" << kind_name[k]
-                         << "] N=" << N
-                         << " beta=" << beta
-                         << " (" << P.source;
-
-                    if (is_mean)
-                        cout << " of beta=" << P.beta_lo
-                             << " and " << P.beta_hi;
-                    else
-                        cout << ": beta=" << P.beta_lo;
-
-                    cout << ", window +-"
-                         << rho_win << " rho cells, +-"
-                         << alpha_win << " alpha cells)"
-                         << " B=both, o=overlaps, n=neighbors;"
-                         << " rows=alpha (top=max), cols=rho\n";
+                    cout << "\n[" << kind_name[k] << "] N=" << N << " beta=" << beta
+                         << " (" << P.source
+                         << (is_mean ? " of beta=" + to_string(P.beta_lo) + " and " + to_string(P.beta_hi)
+                                     : ": beta=" + to_string(P.beta_lo))
+                         << ", window +-" << rho_win << " rho cells, +-" << alpha_win << " alpha cells)"
+                         << " B=both, o=overlaps, n=neighbors; rows=alpha (top=max), cols=rho\n";
 
                     for (int j = na - 1; j >= 0; --j) {
-
-                        cout << "  "
-                             << setw(6) << alpha_vals[j]
-                             << " ";
-
-                        for (int i = 0; i < nr; ++i) {
-
-                            cout << (
-                                pl.near[k][i][j]
-                                    ? 'B'
-                                    : (
-                                        pl.side[k][i][j] > 0
-                                            ? 'o'
-                                            : 'n'
-                                    )
-                            );
-                        }
-
+                        cout << "  " << setw(6) << alpha_vals[j] << " ";
+                        for (int i = 0; i < nr; ++i)
+                            cout << (pl.near[k][i][j] ? 'B' : (pl.side[k][i][j] > 0 ? 'o' : 'n'));
                         cout << "\n";
                     }
                 }
             }
-
             plans.push_back(std::move(pl));
         }
 
-        // ── Jobs: alpha -> T -> rho ───────────────────────────────────────────
-
-        for (int j = 0; j < na; ++j) {
-
-            for (const Plan& pl : plans) {
-
+        // ── Jobs for this N (with N, alpha, rho sweep scaling) ───────────────
+        for (size_t ti = 0; ti < plans.size(); ++ti) {
+            const Plan& pl = plans[ti];
+            for (int j = 0; j < na; ++j) {
                 for (int i = 0; i < nr; ++i) {
+                    const double mult = sweep_factor(alpha_vals[j], rho_vals[i]);
+                    const int N_sweeps = std::max(
+                        min_sweeps,
+                        static_cast<int>(std::llround(base_sweeps * scale_N * mult))
+                    );
 
-                    if (int(round(N * alpha_vals[j])) < P_min)
-                        continue;
-
-                    if (int(round(N * rho_vals[i])) < k_min)
-                        continue;
-
-                    const int scaled_sw =
-                        static_cast<int>(
-                            round(base_sweeps * scale)
-                        );
-
-                    Job job;
-
+                    Job job{};
                     job.L = L;
                     job.alpha = alpha_vals[j];
                     job.temperature = pl.T;
                     job.rho = rho_vals[i];
-
                     job.run = ++run;
+                    job.N_sweeps = N_sweeps;
 
-                    job.N_sweeps =
-                        max(min_sweeps, scaled_sw);
-
+                    bool any_both = false, any_nb = false, any_ov = false;
                     for (int k = 0; k < NK; ++k) {
+                        job.side[k]   = use_kind[k] ? pl.side[k][i][j] : 0;
+                        job.near[k]   = use_kind[k] ? pl.near[k][i][j] : 0;
+                        job.source[k] = use_kind[k] ? pl.source[k] : "";
+                        job.do_nb[k]  = use_kind[k] && (job.near[k] || job.side[k] <= 0);
+                        job.do_ov[k]  = use_kind[k] && (job.near[k] || job.side[k] >= 0);
 
-                        job.near[k] = pl.near[k][i][j];
-                        job.side[k] = pl.side[k][i][j];
-                        job.source[k] = pl.source[k];
+                        if (job.do_nb[k] && job.do_ov[k]) any_both = true;
+                        else if (job.do_nb[k]) any_nb = true;
+                        else if (job.do_ov[k]) any_ov = true;
+                    }
 
-                        job.do_nb[k] =
-                            use_kind[k] &&
-                            (job.near[k] || job.side[k] < 0);
-
-                        job.do_ov[k] =
-                            use_kind[k] &&
-                            (job.near[k] || job.side[k] > 0);
-
-                        if (!use_kind[k])
-                            continue;
-
-                        if (job.do_nb[k] && job.do_ov[k])
-                            ++n_both[k];
-
-                        else if (job.do_nb[k])
-                            ++n_nb_only[k];
-
-                        else
-                            ++n_ov_only[k];
+                    if (any_both) {
+                        for (int k = 0; k < NK; ++k) if (job.do_nb[k] && job.do_ov[k]) ++n_both[k];
+                    } else if (any_nb) {
+                        for (int k = 0; k < NK; ++k) if (job.do_nb[k]) ++n_nb_only[k];
+                    } else if (any_ov) {
+                        for (int k = 0; k < NK; ++k) if (job.do_ov[k]) ++n_ov_only[k];
                     }
 
                     jobs.push_back(job);
