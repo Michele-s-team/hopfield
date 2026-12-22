@@ -573,7 +573,7 @@ int main() {
     //   loop / init ~ 1e-3 * N_sweeps / alpha  (scatter: factor ~2).
     // ─────────────────────────────────────────────────────────────────────────
     auto sweep_factor = [](double alpha, double rho) {
-        return alpha * (3.0 + rho);
+        return alpha * (3.0 + 3* rho);
     };
 
     const bool print_maps = true;

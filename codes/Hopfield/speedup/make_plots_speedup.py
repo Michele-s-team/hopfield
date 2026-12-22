@@ -5,6 +5,10 @@ Figures benchmark classic vs bitwise -- version "article scientifique".
 All computations use the MEDIAN times, after subtracting init_times.csv:
     t_run = t_total (speedup_fine.csv) - t_init (init_times.csv)
 
+Marker shapes indicate the bitwise algorithm used:
+    square = neighbors
+    circle = overlaps
+
 Usage:
   python make_plots.py [speedup_fine.csv] [init_times.csv]
 """
@@ -134,8 +138,7 @@ def drill(df, specs):
 
 def param_groups(df, col, values):
     avail = sorted(df[col].dropna().unique()) if values is None else sorted({snap(df, col, v) for v in values})
-    return [(rf"${pretty(col)}={v:g}$", select(df, {col: v})) for v in avail]
-
+    return [(rf"${col}={v:g}$", select(df, {col: v})) for v in avail]
 
 def make_pivot(sub, x, y, zcol):
     return sub.pivot_table(index=y, columns=x, values=zcol, aggfunc=AGG).sort_index().sort_index(axis=1)
@@ -168,6 +171,22 @@ def subtract_init_times(df_run, df_init, tcols):
             print(f"  [warn] {col}: {n_neg} negative (total - init) values excluded (min={diff.min():.4g})", file=sys.stderr)
         merged[col] = diff.where(diff >= 0.0)
     return merged.drop(columns=[f"{c}_init" for c in tcols] + ["_rho_key", "_alpha_key"])
+
+
+def add_bitwise_choice(df):
+    """Select the bitwise implementation with the shortest measured runtime."""
+    t_ov = df[time_cols("bitwise")[0]].to_numpy(dtype=float)
+    t_ne = df[time_cols("bitwise")[1]].to_numpy(dtype=float)
+    ov_ok, ne_ok = np.isfinite(t_ov), np.isfinite(t_ne)
+    df["bitwise_neighbors_used"] = ne_ok & (~ov_ok | (t_ne <= t_ov))
+    return df
+
+
+def method_legend_handles():
+    return [
+        Line2D([], [], ls="", marker="s", ms=5, mfc="none", mec="black", label="Bitwise: neighbors"),
+        Line2D([], [], ls="", marker="o", ms=5, mfc="none", mec="black", label="Bitwise: overlaps"),
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -213,8 +232,11 @@ def grid_axes(ax, X, Y, x, y, max_x=9, max_y=10):
 def symbol_map(df, x, y, method, name, outdir):
     c_ov, c_ne = time_cols(method)
     p_ov, p_ne = make_pivot(df, x, y, c_ov), make_pivot(df, x, y, c_ne)
+    p_bits = make_pivot(df, x, y, "bitwise_neighbors_used")
+
     idx, col = p_ov.index.union(p_ne.index), p_ov.columns.union(p_ne.columns)
     T_ov, T_ne = p_ov.reindex(index=idx, columns=col).values, p_ne.reindex(index=idx, columns=col).values
+    B = p_bits.reindex(index=idx, columns=col).values
     ny, nx = T_ov.shape
     if ny < 2 or nx < 2:
         print(f"  [skip] {name}: not enough points for a 2D grid")
@@ -223,8 +245,10 @@ def symbol_map(df, x, y, method, name, outdir):
     ov_ok, ne_ok = np.isfinite(T_ov), np.isfinite(T_ne)
     ov_wins = ov_ok & (~ne_ok | (T_ov <= T_ne))
     ne_wins = ne_ok & ~ov_wins
+    bit_ne_wins = np.isfinite(B) & (B >= 0.5)
+    bit_ov_wins = np.isfinite(B) & (B < 0.5)
 
-    W, LEG_H = COL_W, 0.35
+    W, LEG_H = COL_W, 0.55
     H = float(np.clip(0.13 * ny + 1.0, 2.0, 3.6)) + LEG_H
     fig, (ax, ax_leg) = plt.subplots(2, 1, figsize=(W, H), layout="constrained", gridspec_kw={"height_ratios": [H - LEG_H, LEG_H]})
     ax_leg.axis("off")
@@ -237,30 +261,32 @@ def symbol_map(df, x, y, method, name, outdir):
     )
 
     cell = min((W - 0.65) * 72 / nx, (H - 1.0) * 72 / ny)
-    for mask, marker, color, size in (
-        (ov_wins, "o", C_OV, float(np.clip((0.55 * cell) ** 2, 4, 45))),
-        (ne_wins, "s", C_NE, float(np.clip((0.45 * cell) ** 2, 3, 38))),
-    ):
-        ii, jj = np.where(mask)
-        ax.scatter(jj, ii, marker=marker, s=size, color=color, linewidths=0, zorder=3)
+    size_ov, size_ne = float(np.clip((0.55 * cell) ** 2, 4, 45)), float(np.clip((0.45 * cell) ** 2, 3, 38))
+
+    for winner_mask, color in ((ov_wins, C_OV), (ne_wins, C_NE)):
+        for bit_mask, marker, size in ((bit_ne_wins, "s", size_ne), (bit_ov_wins, "o", size_ov)):
+            mask = winner_mask & bit_mask
+            ii, jj = np.where(mask)
+            if len(ii):
+                ax.scatter(jj, ii, marker=marker, s=size, color=color, linewidths=0, zorder=3)
 
     cell_boundary(ax, cls, color="0.15", lw=1.0, zorder=4)
     grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y)
 
     handles = [
-        (Patch(facecolor=bg, edgecolor="none"), Line2D([], [], ls="", marker=m, ms=5, color=c, markeredgewidth=0))
-        for bg, m, c in ((BG_NE, "s", C_NE), (BG_OV, "o", C_OV))
+        Patch(facecolor=BG_NE, edgecolor="none", label="Classic: neighbors"),
+        Patch(facecolor=BG_OV, edgecolor="none", label="Classic: overlaps"),
+        *method_legend_handles(),
     ]
-    ax_leg.legend(
-        handles=handles, labels=["neighbors", "overlaps"], loc="center", ncol=2,
-        frameon=False, handlelength=1.6, handleheight=1.2, columnspacing=2.0, borderaxespad=0,
-    )
+    ax_leg.legend(handles=handles, loc="center", ncol=2, frameon=False, handlelength=1.6, handleheight=1.2, columnspacing=2.0, borderaxespad=0)
     save(fig, outdir, name)
 
 
 def heatmap(df, x, y, zcol, name, label, outdir):
     piv = make_pivot(df, x, y, zcol)
+    p_bits = make_pivot(df, x, y, "bitwise_neighbors_used")
     Z = piv.values
+    B = p_bits.reindex(index=piv.index, columns=piv.columns).values
     vals = Z[np.isfinite(Z)]
     if vals.size == 0 or piv.shape[0] < 2 or piv.shape[1] < 2:
         print(f"  [skip] {name}: not enough points for a 2D grid")
@@ -273,20 +299,26 @@ def heatmap(df, x, y, zcol, name, label, outdir):
 
     ny, nx = Z.shape
     fig, ax = new_fig(COL_W, float(np.clip(0.13 * ny + 1.0, 2.0, 3.4)))
-    mesh = ax.pcolormesh(
-        np.arange(nx), np.arange(ny), np.ma.masked_invalid(Z),
-        shading="nearest", cmap="viridis", norm=Normalize(vmin, vmax),
-        edgecolors="face", linewidth=0.3, rasterized=True,
-    )
+    cmap = plt.get_cmap("viridis")
+    norm = Normalize(vmin, vmax)
+
+    valid = np.isfinite(Z) & np.isfinite(B)
+    for mask, marker in ((valid & (B >= 0.5), "s"), (valid & (B < 0.5), "o")):
+        ii, jj = np.where(mask)
+        if len(ii):
+            ax.scatter(jj, ii, marker=marker, s=35, c=Z[ii, jj], cmap=cmap, norm=norm, edgecolors=(0, 0, 0, 0.45), linewidths=0.25, zorder=4)
+
+    mesh = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
+    mesh.set_array([])
+
     grid_axes(ax, piv.columns.values.astype(float), piv.index.values.astype(float), x, y)
 
+    handles = method_legend_handles()
     if vmin < 1 <= vmax:
         above = np.where(np.isfinite(Z), Z >= 1, np.nan)
         if cell_boundary(ax, above, color="black", lw=1.4, zorder=5):
-            ax.legend(
-                handles=[Line2D([], [], color="black", lw=1.4, label="speed-up $=1$")],
-                loc="upper right", frameon=True, framealpha=0.9, edgecolor="0.7", fancybox=False, borderpad=0.3,
-            )
+            handles.insert(0, Line2D([], [], color="black", lw=1.4, label="speed-up $=1$"))
+    ax.legend(handles=handles, loc="upper right", frameon=True, framealpha=0.9, edgecolor="0.7", fancybox=False, borderpad=0.3)
 
     cb = fig.colorbar(mesh, ax=ax, shrink=0.95, pad=0.02, aspect=25)
     cb.outline.set_linewidth(0.6)
@@ -298,7 +330,6 @@ def heatmap(df, x, y, zcol, name, label, outdir):
     cb.set_label(label)
     save(fig, outdir, name)
 
-
 def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     groups = [(lab, sub) for lab, sub in groups if sub[x].nunique() >= 2]
     if not groups:
@@ -308,9 +339,19 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     n = len(groups)
     palette = [C_LINE] * n if (cmap_name is None or n == 1) else plt.get_cmap(cmap_name)(np.linspace(0.05, 0.85, n))
     fig, ax = new_fig(COL_W, 0.78 * COL_W)
+
     for i, (lab, s) in enumerate(groups):
         c = s.groupby(x)[zcol].agg(AGG).sort_index()
-        ax.plot(c.index, c.values, marker=MARKERS[i % len(MARKERS)], color=palette[i], label=lab or None)
+        bitwise_choice = s.groupby(x)["bitwise_neighbors_used"].mean().reindex(c.index)
+        color = palette[i]
+
+        ax.plot(c.index, c.values, color=color, label=lab or None)
+
+        for use_neighbors, marker in ((True, "s"), (False, "o")):
+            mask = (bitwise_choice >= 0.5) if use_neighbors else (bitwise_choice < 0.5)
+            mask &= np.isfinite(c.values) & np.isfinite(bitwise_choice.values)
+            if mask.any():
+                ax.scatter(c.index.values[mask], c.values[mask], marker=marker, s=22, facecolors="none", edgecolors=[color], linewidths=0.9, zorder=3)
 
     lo, hi = ax.get_ylim()
     if lo < 1 < hi:
@@ -326,8 +367,12 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
+
     if n > 1:
-        ax.legend(loc="best", ncol=2 if n > 6 else 1)
+        group_legend = ax.legend(loc="best", ncol=2 if n > 6 else 1)
+        ax.add_artist(group_legend)
+
+    ax.legend(handles=method_legend_handles(), loc="upper right", frameon=True, framealpha=0.9, edgecolor="0.7", fancybox=False, borderpad=0.3)
     save(fig, outdir, name)
 
 
@@ -423,6 +468,7 @@ def main():
         sys.exit(f"Missing columns: {missing}\nAvailable: {list(df_total.columns)}")
 
     df = subtract_init_times(df_total, df_init, tcols)
+    df = add_bitwise_choice(df)
 
     t_bits = np.fmin(df[time_cols("bitwise")[0]], df[time_cols("bitwise")[1]])
     for k in KINDS:
@@ -459,9 +505,11 @@ def main():
         ("nonneg", [("N", N_7), ("alpha", ALPHA_7), ("beta", BETA_7)], None, "time_{m}_vs_nonneighbors_{tag}", METHODS, None),
         ("line_grp", [("rho", RHO_8), ("alpha", ALPHA_8)], ("N", NS_8, "beta"), "speedup_vs_beta_N_{k}_{tag}", KINDS, "viridis"),
     ]
+
     for kind, fixed_specs, axis_spec, tmpl, targets, cmap in specs:
         vals, sub = drill(df, fixed_specs)
         t_str = tag(**vals)
+
         if kind == "line":
             for k in targets:
                 line_curves([("", sub)], axis_spec, f"speedup_{k}", tmpl.format(k=k, tag=t_str), speed_lab[k], outdirs[k])
