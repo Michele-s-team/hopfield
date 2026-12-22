@@ -559,17 +559,19 @@ int main() {
     const int base_sweeps = 1 << 8;
     const int n_rep = 7;
 
-    // Facteurs bornés (chacun jusqu'à x2 -> x4 max à alpha=1, rho=1)
-    const double alpha_ref = 1.0;
-    const double rho_ref   = 1.0;
-    const double alpha_max_mult = 2.0;
-    const double rho_max_mult   = 2.0;
-    const double min_factor     = 0.25;
-
-    auto sweep_factor = [&](double alpha, double rho) {
-        const double fa = std::clamp(alpha / alpha_ref, min_factor, 1.0) * alpha_max_mult;
-        const double fr = std::clamp(rho   / rho_ref,   min_factor, 1.0) * rho_max_mult;
-        return std::clamp(fa * fr, min_factor * min_factor, alpha_max_mult * rho_max_mult);
+    // ─────────────────────────────────────────────────────────────────────────
+    // Number of sweeps per cell
+    //
+    //   N_sweeps = max(min_sweeps, round(base_sweeps * scale_N * mult))
+    //   scale_N  = (N / N_min)^(-sweep_power)        // = (N/256)^0.2
+    //   mult     = alpha * (3 + rho)                 // continuous, max 4
+    //
+    //   Proportional to alpha so that the sweep loop is not dwarfed by the init:
+    //   empirical fit (classic shared RNG, neighbors, alpha >= 0.75)
+    //   loop / init ~ 1e-3 * N_sweeps / alpha  (scatter: factor ~2).
+    // ─────────────────────────────────────────────────────────────────────────
+    auto sweep_factor = [](double alpha, double rho) {
+        return alpha * (3.0 + rho);
     };
 
     const bool print_maps = true;
@@ -747,8 +749,7 @@ int main() {
                         continue;
 
                     const double mult = sweep_factor(alpha_vals[j], rho_vals[i]);
-                    const int N_sweeps = std::max(
-                        min_sweeps,
+                    const int N_sweeps = std::max(min_sweeps,
                         static_cast<int>(std::llround(base_sweeps * scale_N * mult))
                     );
 
@@ -791,7 +792,7 @@ int main() {
 
     // ── Execution order ───────────────────────────────────────────────────────
     //
-    // N descending, alpha descending, rho descending.
+    // N descending, alpha descending, rho ascending.
     // Seeds are unchanged because run was assigned during construction.
 
     stable_sort(
@@ -805,7 +806,7 @@ int main() {
                 return a.alpha > b.alpha;
 
             if (a.rho != b.rho)
-                return a.rho > b.rho;
+                return a.rho < b.rho;
 
             return a.run < b.run;
         }
