@@ -526,7 +526,7 @@ int main() {
         "../../../results/Hopfield/speedup/";
 
     const string out_path =
-        res_dir + "speedup_fine.csv";
+        res_dir + "speedup_fine_28.csv";
 
     // Fine grid
 
