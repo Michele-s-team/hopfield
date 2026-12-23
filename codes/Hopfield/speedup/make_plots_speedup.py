@@ -1,48 +1,28 @@
 #!/usr/bin/env python3
 """
-Figures benchmark classic vs bitwise -- version "article scientifique".
+Figures et tableau récapitulatif, temps par sweep : (t_total - t_init) / n_sweeps.
+Paramètres et données : make_plots_norm.py (à garder dans le même dossier).
 
-All computations use the MEDIAN times, after subtracting init_times.csv:
-    t_run = t_total (speedup_fine.csv) - t_init (init_times.csv)
-
-Marker shapes indicate the bitwise algorithm used:
-    square = neighbors
-    circle = overlaps
-
-Usage:
-  python make_plots.py [speedup_fine.csv] [init_times.csv]
+python make_plots.py speedup.csv [speedup_2.csv ...] -i init_times.csv -o results
 """
-
 import argparse
 import os
 import shutil
 import sys
 
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
 from matplotlib.colors import Normalize, ListedColormap
 from matplotlib.patches import Patch
 
-DEFAULT_CSV, DEFAULT_INIT_CSV = "speedup_fine.csv", "init_times.csv"
-INIT_KEYS = ["N", "rho", "alpha", "P", "k_eff"]
-STAT = AGG = "median"
-SWEEPS_PER_TIMING, TIME_UNIT = 1, ""
-COL_W, DBL_W = 3.4, 7.0
-WRITE_PNG, OVERWRITE = False, False
-MARKERS = ["o", "s", "D", "^", "v", "P", "X"]
-PRETTY = {"rho": r"$\rho$", "alpha": r"$\alpha$", "beta": r"$\beta$", "N": r"$N$"}
-C_OV, C_NE, BG_OV, BG_NE = "#0072B2", "#B40101", "#d9e8f4", "#f9cfcf"
-C_LINE, C_ALT = "#0072B2", "#D55E00"
-KINDS = ("indep", "shared")
-METHODS = ("bitwise",) + KINDS
+from make_plots_norm import *
 
+WRITE_PNG = False
+KEEP_BEST = False  # --keep-best : ne pas réécrire les grilles best_method
+TITLE_VALUES = {}  # paramètres fixés de la figure en cours
 
-# ---------------------------------------------------------------------------
-# STYLE
-# ---------------------------------------------------------------------------
 
 def latex_ok():
     if shutil.which("latex") is None:
@@ -80,22 +60,26 @@ def set_style(use_tex=True):
 pretty = lambda name: PRETTY.get(name, name)
 tag = lambda **params: "_".join(f"{k}{v:g}" for k, v in params.items())
 new_fig = lambda w, h: plt.subplots(figsize=(w, h), layout="constrained")
-time_cols = lambda m: (
-    f"{'t_bitwise' if m == 'bitwise' else f't_classic_{m}'}_overlaps_{STAT}",
-    f"{'t_bitwise' if m == 'bitwise' else f't_classic_{m}'}_neighbors_{STAT}",
-)
-
 
 def fmt_val(v):
     s = f"{v:.2f}" if abs(v) < 10 else f"{v:.1f}" if abs(v) < 100 else f"{v:.0f}"
     return s.rstrip("0").rstrip(".") if "." in s else s
 
 
-def should_skip(path):
-    return not OVERWRITE and os.path.exists(path + ".pdf") and (not WRITE_PNG or os.path.exists(path + ".png"))
+def legend_above(ax, handles):
+    """Légende sans cadre, placée entre le titre et les axes."""
+    ncol = min(len(handles), 2)
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=ncol,
+              frameon=False, columnspacing=1.2, borderaxespad=0.2)
+    ax._title_pad = 30 if len(handles) > ncol else 18
 
 
 def save(fig, outdir, name):
+    ax = fig.axes[0]
+    title = ", ".join(f"{pretty(k)[:-1]} = {v:g}$" for k, v in TITLE_VALUES.items())
+    ax.set_title(title, fontsize=9, pad=getattr(ax, "_title_pad", 4))
+    w, h = fig.get_size_inches()
+    fig.set_size_inches(w, h + 0.3)  # place pour le titre et la légende
     fig.savefig(os.path.join(outdir, f"{name}.pdf"))
     if WRITE_PNG:
         fig.savefig(os.path.join(outdir, f"{name}.png"), dpi=300)
@@ -103,10 +87,6 @@ def save(fig, outdir, name):
     print(f"  -> {folder}/{name}.pdf" + (" / .png" if WRITE_PNG else ""))
     plt.close(fig)
 
-
-# ---------------------------------------------------------------------------
-# DATA
-# ---------------------------------------------------------------------------
 
 def select(df, fixed):
     mask = np.ones(len(df), dtype=bool)
@@ -138,48 +118,11 @@ def drill(df, specs):
 
 def param_groups(df, col, values):
     avail = sorted(df[col].dropna().unique()) if values is None else sorted({snap(df, col, v) for v in values})
-    return [(rf"${col}={v:g}$", select(df, {col: v})) for v in avail]
+    return [(f"{pretty(col)[:-1]} = {v:g}$", select(df, {col: v})) for v in avail]
+
 
 def make_pivot(sub, x, y, zcol):
     return sub.pivot_table(index=y, columns=x, values=zcol, aggfunc=AGG).sort_index().sort_index(axis=1)
-
-
-def subtract_init_times(df_run, df_init, tcols):
-    req = INIT_KEYS + tcols
-    for label, frame in (("run", df_run), ("init", df_init)):
-        missing = [c for c in req if c not in frame.columns]
-        if missing:
-            sys.exit(f"Missing columns in {label} file: {missing}")
-
-    run_w, init_w = df_run.copy(), df_init[req].copy()
-    for frame in (run_w, init_w):
-        frame["_rho_key"] = frame["rho"].astype(float).round(9)
-        frame["_alpha_key"] = frame["alpha"].astype(float).round(9)
-    keys = ["_rho_key" if k == "rho" else "_alpha_key" if k == "alpha" else k for k in INIT_KEYS]
-
-    if init_w.duplicated(subset=keys).any():
-        sys.exit(f"Found {int(init_w.duplicated(subset=keys).sum())} duplicate rows in init file on {INIT_KEYS}")
-
-    merged = run_w.merge(init_w[keys + tcols], on=keys, how="left", validate="many_to_one", suffixes=("", "_init"))
-    n_missing = int(merged[f"{tcols[0]}_init"].isna().sum())
-    if n_missing:
-        print(f"  [warn] {n_missing}/{len(merged)} rows without exact init match -> NaN", file=sys.stderr)
-
-    for col in tcols:
-        diff = merged[col] - merged[f"{col}_init"]
-        if (n_neg := int((diff < 0).sum())):
-            print(f"  [warn] {col}: {n_neg} negative (total - init) values excluded (min={diff.min():.4g})", file=sys.stderr)
-        merged[col] = diff.where(diff >= 0.0)
-    return merged.drop(columns=[f"{c}_init" for c in tcols] + ["_rho_key", "_alpha_key"])
-
-
-def add_bitwise_choice(df):
-    """Select the bitwise implementation with the shortest measured runtime."""
-    t_ov = df[time_cols("bitwise")[0]].to_numpy(dtype=float)
-    t_ne = df[time_cols("bitwise")[1]].to_numpy(dtype=float)
-    ov_ok, ne_ok = np.isfinite(t_ov), np.isfinite(t_ne)
-    df["bitwise_neighbors_used"] = ne_ok & (~ov_ok | (t_ne <= t_ov))
-    return df
 
 
 def method_legend_handles():
@@ -188,10 +131,6 @@ def method_legend_handles():
         Line2D([], [], ls="", marker="o", ms=5, mfc="none", mec="black", label="Bitwise: overlaps"),
     ]
 
-
-# ---------------------------------------------------------------------------
-# PLOTS
-# ---------------------------------------------------------------------------
 
 def cell_boundary(ax, cls, **kw):
     ny, nx = cls.shape
@@ -274,11 +213,11 @@ def symbol_map(df, x, y, method, name, outdir):
     grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y)
 
     handles = [
-        Patch(facecolor=BG_NE, edgecolor="none", label="Classic: neighbors"),
-        Patch(facecolor=BG_OV, edgecolor="none", label="Classic: overlaps"),
-        *method_legend_handles(),
+        (Patch(facecolor=bg, edgecolor="none"), Line2D([], [], ls="", marker=m, ms=5, mfc=c, mec=c))
+        for bg, m, c in ((BG_NE, "s", C_NE), (BG_OV, "o", C_OV))
     ]
-    ax_leg.legend(handles=handles, loc="center", ncol=2, frameon=False, handlelength=1.6, handleheight=1.2, columnspacing=2.0, borderaxespad=0)
+    ax_leg.legend(handles, ["neighbors", "overlaps"], loc="center", ncol=2, frameon=False,
+                  handlelength=1.4, handleheight=1.4, columnspacing=2.0, borderaxespad=0)
     save(fig, outdir, name)
 
 
@@ -318,7 +257,7 @@ def heatmap(df, x, y, zcol, name, label, outdir):
         above = np.where(np.isfinite(Z), Z >= 1, np.nan)
         if cell_boundary(ax, above, color="black", lw=1.4, zorder=5):
             handles.insert(0, Line2D([], [], color="black", lw=1.4, label="speed-up $=1$"))
-    ax.legend(handles=handles, loc="upper right", frameon=True, framealpha=0.9, edgecolor="0.7", fancybox=False, borderpad=0.3)
+    legend_above(ax, handles)
 
     cb = fig.colorbar(mesh, ax=ax, shrink=0.95, pad=0.02, aspect=25)
     cb.outline.set_linewidth(0.6)
@@ -329,6 +268,7 @@ def heatmap(df, x, y, zcol, name, label, outdir):
     cb.ax.tick_params(direction="out", length=3, width=0.6, right=True)
     cb.set_label(label)
     save(fig, outdir, name)
+
 
 def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     groups = [(lab, sub) for lab, sub in groups if sub[x].nunique() >= 2]
@@ -368,11 +308,11 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
 
-    if n > 1:
-        group_legend = ax.legend(loc="best", ncol=2 if n > 6 else 1)
+    if groups[0][0]:
+        group_legend = ax.legend(loc="best", ncol=2 if n > 3 else 1)
         ax.add_artist(group_legend)
 
-    ax.legend(handles=method_legend_handles(), loc="upper right", frameon=True, framealpha=0.9, edgecolor="0.7", fancybox=False, borderpad=0.3)
+    legend_above(ax, method_legend_handles())
     save(fig, outdir, name)
 
 
@@ -415,116 +355,105 @@ def nonneighbor_plot(df, method, N, alpha, beta, name, outdir):
         print(f"  [fit {method}] ordonnée à l'origine négative ou nulle : a = {a:.4g}")
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("csv", nargs="?", default=DEFAULT_CSV)
-    parser.add_argument("init_csv", nargs="?", default=None)
-    parser.add_argument("--png", action="store_true", help="also save PNGs")
-    parser.add_argument("--overwrite", action="store_true", help="overwrite existing figures")
-    parser.add_argument("--no-tex", action="store_true", help="disable LaTeX rendering")
-    parser.add_argument("-h", "--help", action="help", help="show this help message")
-    return parser.parse_args()
-
-
 # ---------------------------------------------------------------------------
-# MAIN
+# FIGURES
 # ---------------------------------------------------------------------------
 
-def main():
-    global WRITE_PNG, OVERWRITE
-    args = parse_args()
-    WRITE_PNG = WRITE_PNG or args.png
-    OVERWRITE = OVERWRITE or args.overwrite
-
-    csv = args.csv + ".csv" if not os.path.exists(args.csv) and os.path.exists(args.csv + ".csv") else args.csv
-    if not os.path.exists(csv):
-        sys.exit(f"File not found: {csv}")
-    init_csv = args.init_csv or os.path.join(os.path.dirname(os.path.abspath(csv)), DEFAULT_INIT_CSV)
-    if not os.path.exists(init_csv):
-        sys.exit(f"Init file not found: {init_csv}")
-
-    # Parameters
-    N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = "max", None, 0.5, 1.0
-    N_2, RHO_2, ALPHA_2 = "max", 1.0, 0.1
-    N_3, RHO_3, ALPHAS_3 = "max", 0.5, [0.05, 0.1, 0.2, 0.4, 0.8]
-    N_4, BETA_4 = "max", 1.0
-    ALPHA_5, BETA_5 = 0.1, 1.0
-    N_6, BETA_6, ALPHAS_6 = "max", 1.0, [0.05, 0.1, 0.2, 0.4, 0.8]
-    N_7, ALPHA_7, BETA_7 = "max", 0.05, 1.0
-    RHO_8, ALPHA_8, NS_8 = 0.5, 0.1, None
-
-    set_style(not args.no_tex)
-    df_total, df_init = pd.read_csv(csv), pd.read_csv(init_csv)
-
-    root = os.path.join(os.path.dirname(os.path.abspath(csv)), "figures")
-    outdirs = {k: os.path.join(root, k) for k in METHODS}
-    best_dirs = {m: os.path.join(root, "best_method", s) for m, s in (("bitwise", "bits"), ("indep", "indep"), ("shared", "shared"))}
-    for d in (*outdirs.values(), *best_dirs.values()):
+def figures(df, root):
+    outdirs = {k: os.path.join(root, "figures", k) for k in METHODS}
+    best = {m: os.path.join(root, "figures", "best_method", m) for m in METHODS}
+    for d in (*outdirs.values(), *best.values()):
         os.makedirs(d, exist_ok=True)
 
-    tcols = [c for m in METHODS for c in time_cols(m)]
-    missing = [c for c in dict.fromkeys(INIT_KEYS + ["beta"] + tcols) if c not in df_total.columns]
-    if missing:
-        sys.exit(f"Missing columns: {missing}\nAvailable: {list(df_total.columns)}")
+    def pick(specs):
+        TITLE_VALUES.clear()
+        try:
+            v, s = drill(df, specs)
+        except ValueError as e:
+            print(f"  [skip] {e}")
+            return None, None
+        TITLE_VALUES.update(v)
+        return v, s
 
-    df = subtract_init_times(df_total, df_init, tcols)
-    df = add_bitwise_choice(df)
+    lab = {k: rf"Speed-up vs classic {k}" for k in KINDS}
 
-    t_bits = np.fmin(df[time_cols("bitwise")[0]], df[time_cols("bitwise")[1]])
-    for k in KINDS:
-        t_cl = np.fmin(df[time_cols(k)[0]], df[time_cols(k)[1]])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            sp = t_cl / t_bits
-            sp[~np.isfinite(sp) | (t_bits <= 0) | (t_cl <= 0)] = np.nan
-        df[f"speedup_{k}"] = sp
+    # 1. Grilles "best method" (cases indécises laissées blanches)
+    if KEEP_BEST:
+        print("Best method skipped")
+    else:
+        v, sN = pick([("N", N_1)])
+        if v:
+            betas = sorted(sN.beta.unique()) if BETAS_1 is None else sorted({snap(sN, "beta", b) for b in BETAS_1})
+            for beta in betas:
+                sub = select(sN, {"beta": beta})
+                sub = sub[sub.rho.between(RHO_MIN_1, RHO_MAX_1)]
+                TITLE_VALUES.clear()
+                TITLE_VALUES.update(N=v["N"], beta=beta)
+                for m in METHODS:
+                    s = sub.copy()
+                    s.loc[s[f"method_{prefix(m)}"] == "", list(time_cols(m))] = np.nan
+                    if len(s):
+                        name = f"best_algo_{m}_alpha_rho_{tag(N=v['N'], beta=beta)}"
+                        symbol_map(s, "rho", "alpha", m, name, best[m])
 
-    print("Available values:", file=sys.stderr)
-    for k in ("N", "rho", "alpha", "beta"):
-        print(f"  {k}: {sorted(df[k].dropna().unique())}", file=sys.stderr)
-    speed_lab = {k: rf"Speed-up vs classic {k}" for k in KINDS}
-    print("Figures:")
+    # 2. Speed-up vs beta
+    v, s = pick([("N", N_2), ("rho", RHO_2), ("alpha", ALPHA_2)])
+    if v:
+        for k in KINDS:
+            line_curves([("", s)], "beta", f"speedup_{k}", f"speedup_vs_beta_{k}_{tag(**v)}", lab[k], outdirs[k])
 
-    # 1. Best algorithm grids
-    v1, sub_N = drill(df, [("N", N_1)])
-    betas = sorted(sub_N["beta"].dropna().unique()) if BETAS_1 is None else sorted({snap(sub_N, "beta", v) for v in BETAS_1})
-    for beta in betas:
-        sub = select(sub_N, {"beta": beta})
-        sub = sub[sub["rho"].between(RHO_MIN_1 - 1e-9, RHO_MAX_1 + 1e-9)]
+    # 3, 6, 8. Familles de courbes
+    for fixed, gcol, gvals, xcol, stem in (
+        ([("N", N_3), ("rho", RHO_3)], "alpha", ALPHAS_3, "beta", "speedup_vs_beta_alphas"),
+        ([("N", N_6), ("beta", BETA_6)], "alpha", ALPHAS_6, "rho", "speedup_vs_rho_alphas"),
+        ([("rho", RHO_8), ("alpha", ALPHA_8)], "N", NS_8, "beta", "speedup_vs_beta_N"),
+    ):
+        v, s = pick(fixed)
+        if v:
+            groups = param_groups(s, gcol, gvals)
+            for k in KINDS:
+                line_curves(groups, xcol, f"speedup_{k}", f"{stem}_{k}_{tag(**v)}", lab[k], outdirs[k], "viridis")
+
+    # 4, 5. Cartes
+    for fixed, x, y, stem in (
+        ([("N", N_4), ("beta", BETA_4)], "rho", "alpha", "alpha_rho"),
+        ([("alpha", ALPHA_5), ("beta", BETA_5)], "rho", "N", "N_rho"),
+    ):
+        v, s = pick(fixed)
+        if v:
+            for k in KINDS:
+                heatmap(s, x, y, f"speedup_{k}", f"speedup_{k}_{stem}_{tag(**v)}", lab[k], outdirs[k])
+
+    # 7. Temps vs non-voisins
+    v, s = pick([("N", N_7), ("alpha", ALPHA_7), ("beta", BETA_7)])
+    if v:
         for m in METHODS:
-            name = f"best_algo_{m}_alpha_rho_{tag(N=v1['N'], beta=beta)}"
-            if not should_skip(os.path.join(best_dirs[m], name)):
-                symbol_map(sub, "rho", "alpha", m, name, best_dirs[m])
+            nonneighbor_plot(s, m, v["N"], v["alpha"], v["beta"], f"time_{m}_vs_nonneighbors_{tag(**v)}", outdirs[m])
 
-    # 2–8. Speed-up & timing plots
-    specs = [
-        ("line", [("N", N_2), ("rho", RHO_2), ("alpha", ALPHA_2)], "beta", "speedup_vs_beta_{k}_{tag}", KINDS, None),
-        ("line_grp", [("N", N_3), ("rho", RHO_3)], ("alpha", ALPHAS_3, "beta"), "speedup_vs_beta_alphas_{k}_{tag}", KINDS, "viridis"),
-        ("heat", [("N", N_4), ("beta", BETA_4)], ("rho", "alpha"), "speedup_{k}_alpha_rho_{tag}", KINDS, None),
-        ("heat", [("alpha", ALPHA_5), ("beta", BETA_5)], ("rho", "N"), "speedup_{k}_N_rho_{tag}", KINDS, None),
-        ("line_grp", [("N", N_6), ("beta", BETA_6)], ("alpha", ALPHAS_6, "rho"), "speedup_vs_rho_alphas_{k}_{tag}", KINDS, "viridis"),
-        ("nonneg", [("N", N_7), ("alpha", ALPHA_7), ("beta", BETA_7)], None, "time_{m}_vs_nonneighbors_{tag}", METHODS, None),
-        ("line_grp", [("rho", RHO_8), ("alpha", ALPHA_8)], ("N", NS_8, "beta"), "speedup_vs_beta_N_{k}_{tag}", KINDS, "viridis"),
-    ]
 
-    for kind, fixed_specs, axis_spec, tmpl, targets, cmap in specs:
-        vals, sub = drill(df, fixed_specs)
-        t_str = tag(**vals)
+def main():
+    global WRITE_PNG, KEEP_BEST
+    p = argparse.ArgumentParser()
+    p.add_argument("csv", nargs="+", help="one or more speedup CSV files")
+    p.add_argument("-i", "--init", default=DEFAULT_INIT_CSV)
+    p.add_argument("-o", "--out", help="default: folder of the first CSV")
+    p.add_argument("--png", action="store_true")
+    p.add_argument("--keep-best", action=argparse.BooleanOptionalAction, default=KEEP_BEST,
+                   help="skip best_method grids")
+    p.add_argument("--no-tex", action="store_true")
+    p.add_argument("--table-only", action="store_true")
+    a = p.parse_args()
+    a.out = a.out or os.path.dirname(os.path.abspath(a.csv[0]))
+    os.makedirs(a.out, exist_ok=True)
 
-        if kind == "line":
-            for k in targets:
-                line_curves([("", sub)], axis_spec, f"speedup_{k}", tmpl.format(k=k, tag=t_str), speed_lab[k], outdirs[k])
-        elif kind == "line_grp":
-            gcol, gvals, xcol = axis_spec
-            groups = param_groups(sub, gcol, gvals)
-            for k in targets:
-                line_curves(groups, xcol, f"speedup_{k}", tmpl.format(k=k, tag=t_str), speed_lab[k], outdirs[k], cmap)
-        elif kind == "heat":
-            xcol, ycol = axis_spec
-            for k in targets:
-                heatmap(sub, xcol, ycol, f"speedup_{k}", tmpl.format(k=k, tag=t_str), speed_lab[k], outdirs[k])
-        elif kind == "nonneg":
-            for m in targets:
-                nonneighbor_plot(sub, m, vals["N"], vals["alpha"], vals["beta"], tmpl.format(m=m, tag=t_str), outdirs[m])
+    df, bad = load(a.csv, a.init)
+    df = decide(df, bad)
+    write_summary(df, os.path.join(a.out, SUMMARY_NAME))
+
+    if not a.table_only:
+        WRITE_PNG, KEEP_BEST = a.png, a.keep_best
+        set_style(not a.no_tex)
+        figures(df, a.out)
 
 
 if __name__ == "__main__":

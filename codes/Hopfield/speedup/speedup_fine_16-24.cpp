@@ -794,7 +794,7 @@ int main() {
 
     // ── Execution order ───────────────────────────────────────────────────────
     //
-    // N descending, alpha descending, rho ascending.
+    // N ascending, alpha descending, rho ascending.
     // Seeds are unchanged because run was assigned during construction.
 
     stable_sort(
@@ -802,7 +802,7 @@ int main() {
         jobs.end(),
         [](const Job& a, const Job& b) {
             if (a.L != b.L)
-                return a.L > b.L;
+                return a.L < b.L;
 
             if (a.alpha != b.alpha)
                 return a.alpha > b.alpha;
