@@ -18,21 +18,20 @@ DEFAULT_INIT_CSV = "init_times.csv"
 SUMMARY_NAME = "summary.csv"
 
 # Figure 1 : grilles "best method" (une par beta ; BETAS_1 = None -> tous)
-N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = "max", None, 0.5, 1.0
+N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = 20*20, None, 0.5, 1.020*20
 # Figure 2 : speed-up vs beta
-N_2, RHO_2, ALPHA_2 = "max", 1.0, 0.1
+N_2, RHO_2, ALPHA_2 = 20*20, 1.0, 0.1
 # Figure 3 : speed-up vs beta, une courbe par alpha (None -> tous)
-N_3, RHO_3, ALPHAS_3 = "max", 0.5, None
-# Figure 4 : carte (rho, alpha)
-N_4, BETA_4 = "max", 1.0
-# Figure 5 : carte (rho, N)
-ALPHA_5, BETA_5 = 0.1, 1.0
+N_3, RHO_3, ALPHAS_3 = 20*20, 0.5, None
 # Figure 6 : speed-up vs rho, une courbe par alpha (None -> tous)
-N_6, BETA_6, ALPHAS_6 = "max", 1.0, None
+N_6, BETA_6, ALPHAS_6 = 20*20, 1.0, None
 # Figure 7 : temps vs non-voisins
-N_7, ALPHA_7, BETA_7 = "max", 0.05, 1.0
+N_7, ALPHA_7, BETA_7 = 20*20, 0.05, 1.0
 # Figure 8 : speed-up vs beta, une courbe par N (None -> tous)
-RHO_8, ALPHA_8, NS_8 = 0.5, 0.1, None
+RHO_8, ALPHA_8, NS_8 = 1, 0.1, None
+
+# Cartes : une par couple de paramètres, les deux autres fixés à ces valeurs
+HEATMAP_FIXED = {"N": "max", "rho": 0.5, "alpha": 0.1, "beta": 1.0}
 
 # Style
 COL_W = 3.4

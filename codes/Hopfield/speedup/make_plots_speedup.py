@@ -16,6 +16,8 @@ import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
 from matplotlib.colors import Normalize, ListedColormap
 from matplotlib.patches import Patch
+from matplotlib.colors import LogNorm
+from itertools import combinations
 
 from make_plots_norm import *
 
@@ -239,7 +241,7 @@ def heatmap(df, x, y, zcol, name, label, outdir):
     ny, nx = Z.shape
     fig, ax = new_fig(COL_W, float(np.clip(0.13 * ny + 1.0, 2.0, 3.4)))
     cmap = plt.get_cmap("viridis")
-    norm = Normalize(vmin, vmax)
+    norm = LogNorm(vmin=vmin, vmax=vmax)
 
     valid = np.isfinite(Z) & np.isfinite(B)
     for mask, marker in ((valid & (B >= 0.5), "s"), (valid & (B < 0.5), "o")):
@@ -261,7 +263,7 @@ def heatmap(df, x, y, zcol, name, label, outdir):
 
     cb = fig.colorbar(mesh, ax=ax, shrink=0.95, pad=0.02, aspect=25)
     cb.outline.set_linewidth(0.6)
-    ticks = np.linspace(vmin, vmax, 5)
+    ticks = np.geomspace(vmin, vmax, 7)
     cb.set_ticks(ticks)
     cb.set_ticklabels([fmt_val(t) for t in ticks])
     cb.minorticks_off()
@@ -297,13 +299,12 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     if lo < 1 < hi:
         ax.axhline(1.0, color="k", lw=0.5, ls=":", zorder=0)
 
-    if x == "beta":
-        ax.set_xscale("log")
-        ax.xaxis.set_major_locator(ticker.LogLocator(base=10, subs=(1, 2, 5)))
-        ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-        ax.xaxis.set_minor_formatter(ticker.NullFormatter())
-    else:
-        ax.xaxis.set_minor_locator(ticker.AutoMinorLocator())
+
+    ax.set_xscale("log")
+    ax.xaxis.set_major_locator(ticker.LogLocator(base=10, subs=(1, 2, 5)))
+    ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+
     ax.yaxis.set_minor_locator(ticker.AutoMinorLocator(2))
     ax.set_xlabel(pretty(x))
     ax.set_ylabel(ylabel)
@@ -311,6 +312,12 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     if groups[0][0]:
         group_legend = ax.legend(loc="best", ncol=2 if n > 3 else 1)
         ax.add_artist(group_legend)
+
+    ax.set_yscale("log")
+    ax.yaxis.set_major_locator(ticker.LogLocator(base=10, subs=np.arange(1, 10)))
+    ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
+    ax.set_ylim(bottom=
+                1)
 
     legend_above(ax, method_legend_handles())
     save(fig, outdir, name)
@@ -414,21 +421,15 @@ def figures(df, root):
             for k in KINDS:
                 line_curves(groups, xcol, f"speedup_{k}", f"{stem}_{k}_{tag(**v)}", lab[k], outdirs[k], "viridis")
 
-    # 4, 5. Cartes
-    for fixed, x, y, stem in (
-        ([("N", N_4), ("beta", BETA_4)], "rho", "alpha", "alpha_rho"),
-        ([("alpha", ALPHA_5), ("beta", BETA_5)], "rho", "N", "N_rho"),
-    ):
-        v, s = pick(fixed)
+        # 4. Cartes : une par couple ; l'axe avec le moins de valeurs en ordonnée
+    for x, y in combinations(("rho", "alpha", "beta", "N"), 2):
+        v, s = pick([(k, val) for k, val in HEATMAP_FIXED.items() if k not in (x, y)])
         if v:
+            # exception : entre rho et alpha, rho reste toujours en abscisse
+            if (x, y) != ("rho", "alpha") and s[y].nunique() > s[x].nunique():
+                x, y = y, x
             for k in KINDS:
-                heatmap(s, x, y, f"speedup_{k}", f"speedup_{k}_{stem}_{tag(**v)}", lab[k], outdirs[k])
-
-    # 7. Temps vs non-voisins
-    v, s = pick([("N", N_7), ("alpha", ALPHA_7), ("beta", BETA_7)])
-    if v:
-        for m in METHODS:
-            nonneighbor_plot(s, m, v["N"], v["alpha"], v["beta"], f"time_{m}_vs_nonneighbors_{tag(**v)}", outdirs[m])
+                heatmap(s, x, y, f"speedup_{k}", f"speedup_{k}_{x}_{y}_{tag(**v)}", lab[k], outdirs[k])
 
 
 def main():
