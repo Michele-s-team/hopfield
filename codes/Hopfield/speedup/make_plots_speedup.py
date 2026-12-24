@@ -22,7 +22,7 @@ from itertools import combinations
 from make_plots_norm import *
 
 WRITE_PNG = False
-KEEP_BEST = False  # --keep-best : ne pas réécrire les grilles best_method
+KEEP_BEST = False # --keep-best : ne pas réécrire les grilles best_method
 TITLE_VALUES = {}  # paramètres fixés de la figure en cours
 
 
@@ -316,8 +316,19 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.set_yscale("log")
     ax.yaxis.set_major_locator(ticker.LogLocator(base=10, subs=np.arange(1, 10)))
     ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
-    ax.set_ylim(bottom=
-                1)
+    #ax.set_ylim(bottom=1)
+
+    if x in ("rho", "alpha"):  # log sous x0, linéaire au-dessus
+        x0 = 0.2
+        fwd = lambda v: np.where(v < x0, np.log(np.maximum(v, 1e-12) / x0), v / x0 - 1)
+        inv = lambda u: np.where(u < 0, x0 * np.exp(np.minimum(u, 0)), x0 * (u + 1))
+        ax.set_xscale("function", functions=(fwd, inv))
+        lo, hi = ax.get_xlim()
+        ticks = (0.001, 0.002, 0.01, 0.05, 0.2, 0.4, 0.6, 0.8, 1)
+        ax.xaxis.set_major_locator(ticker.FixedLocator([t for t in ticks if lo <= t <= hi]))
+        ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.xaxis.set_minor_locator(ticker.NullLocator())
+        ax.grid(True, lw=0.3, alpha=0.4)
 
     legend_above(ax, method_legend_handles())
     save(fig, outdir, name)
@@ -399,21 +410,17 @@ def figures(df, root):
                 for m in METHODS:
                     s = sub.copy()
                     s.loc[s[f"method_{prefix(m)}"] == "", list(time_cols(m))] = np.nan
+                    s = trim_plateau(s, m)
                     if len(s):
                         name = f"best_algo_{m}_alpha_rho_{tag(N=v['N'], beta=beta)}"
                         symbol_map(s, "rho", "alpha", m, name, best[m])
-
-    # 2. Speed-up vs beta
-    v, s = pick([("N", N_2), ("rho", RHO_2), ("alpha", ALPHA_2)])
-    if v:
-        for k in KINDS:
-            line_curves([("", s)], "beta", f"speedup_{k}", f"speedup_vs_beta_{k}_{tag(**v)}", lab[k], outdirs[k])
 
     # 3, 6, 8. Familles de courbes
     for fixed, gcol, gvals, xcol, stem in (
         ([("N", N_3), ("rho", RHO_3)], "alpha", ALPHAS_3, "beta", "speedup_vs_beta_alphas"),
         ([("N", N_6), ("beta", BETA_6)], "alpha", ALPHAS_6, "rho", "speedup_vs_rho_alphas"),
         ([("rho", RHO_8), ("alpha", ALPHA_8)], "N", NS_8, "beta", "speedup_vs_beta_N"),
+        ([("alpha", HEATMAP_FIXED["alpha"]), ("beta", HEATMAP_FIXED["beta"])], "N", None, "rho", "speedup_vs_rho_N"),
     ):
         v, s = pick(fixed)
         if v:
@@ -431,6 +438,61 @@ def figures(df, root):
             for k in KINDS:
                 heatmap(s, x, y, f"speedup_{k}", f"speedup_{k}_{x}_{y}_{tag(**v)}", lab[k], outdirs[k])
 
+
+def figures_betamean(df, root):
+    """Versions moyennées sur beta >= BETA_MEAN_MIN des figures à beta fixé."""
+    outdirs = {k: os.path.join(root, "figures", k) for k in METHODS}
+    best = {m: os.path.join(root, "figures", "best_method", m) for m in METHODS}
+
+    d = df[df.beta >= BETA_MEAN_MIN - 1e-9].copy()
+    for m in METHODS:  # les cases indécises ne comptent pas
+        d.loc[d[f"method_{prefix(m)}"] == "", list(time_cols(m))] = np.nan
+    d["bitwise_neighbors_used"] = d["bitwise_neighbors_used"].astype(float)
+    cols = [c for m in METHODS for c in time_cols(m)]
+    cols += [f"speedup_{k}" for k in KINDS] + ["bitwise_neighbors_used"]
+    d = d.groupby(["N", "rho", "alpha"], as_index=False)[cols].mean()
+
+    lab = {k: rf"Speed-up vs classic {k}" for k in KINDS}
+    end = f"_betamean{BETA_MEAN_MIN:g}"
+
+    def pick(specs):
+        TITLE_VALUES.clear()
+        try:
+            v, s = drill(d, specs)
+        except ValueError as e:
+            print(f"  [skip] {e}")
+            return None, None
+        TITLE_VALUES.update(v)
+        TITLE_VALUES[r"$\beta_{\min}^{\mathrm{mean}}$"] = BETA_MEAN_MIN
+        return v, s
+
+    # Grilles best method
+    if not KEEP_BEST:
+        v, s = pick([("N", N_1)])
+        if v:
+            s = s[s.rho.between(RHO_MIN_1, RHO_MAX_1)]
+            for m in METHODS:
+                symbol_map(trim_plateau(s, m), "rho", "alpha", m, f"best_algo_{m}_alpha_rho_N{v['N']:g}{end}", best[m])
+
+    # Courbes selon rho
+    for fixed, gcol, gvals, stem in (
+        ([("N", N_6)], "alpha", ALPHAS_6, "speedup_vs_rho_alphas"),
+        ([("alpha", HEATMAP_FIXED["alpha"])], "N", None, "speedup_vs_rho_N"),
+    ):
+        v, s = pick(fixed)
+        if v:
+            groups = param_groups(s, gcol, gvals)
+            for k in KINDS:
+                line_curves(groups, "rho", f"speedup_{k}", f"{stem}_{k}_{tag(**v)}{end}", lab[k], outdirs[k], "viridis")
+
+    # Cartes sans beta en axe
+    for x, y in combinations(("rho", "alpha", "N"), 2):
+        v, s = pick([(k, val) for k, val in HEATMAP_FIXED.items() if k not in (x, y, "beta")])
+        if v:
+            if (x, y) != ("rho", "alpha") and s[y].nunique() > s[x].nunique():
+                x, y = y, x
+            for k in KINDS:
+                heatmap(s, x, y, f"speedup_{k}", f"speedup_{k}_{x}_{y}_{tag(**v)}{end}", lab[k], outdirs[k])
 
 def main():
     global WRITE_PNG, KEEP_BEST
@@ -455,7 +517,37 @@ def main():
         WRITE_PNG, KEEP_BEST = a.png, a.keep_best
         set_style(not a.no_tex)
         figures(df, a.out)
+        figures_betamean(df, a.out)
 
+
+def trim_plateau(s, method, keep=3, tol=1):
+    """Aux petits alpha, là où la frontière en rho ne bouge pas : ne garde que les `keep` plus hauts."""
+    c_ov, c_ne = time_cols(method)
+    ov, ne, bit = (make_pivot(s, "rho", "alpha", c) for c in (c_ov, c_ne, "bitwise_neighbors_used"))
+    alphas = np.sort(s.alpha.unique())
+    rhos = np.sort(s.rho.unique())
+    ov, ne, bit = (p.reindex(index=alphas, columns=rhos).to_numpy(float) for p in (ov, ne, bit))
+
+    # classe de chaque case : (gagnant classique, algo bitwise) ; -1 = pas de mesure
+    ov_wins = np.isfinite(ov) & (~np.isfinite(ne) | (ov <= ne))
+    code = 2 * ov_wins + (bit >= 0.5)
+    code[~np.isfinite(ov) & ~np.isfinite(ne)] = -1
+
+    # en partant du plus petit alpha : lignes identiques à celle du bas
+    ref, j = code[0], 1
+    while j < len(alphas) and np.sum((code[j] != ref) & (code[j] >= 0) & (ref >= 0)) <= tol:
+        j += 1
+
+    # du plateau [0, j) on ne garde que les `keep` alpha les plus hauts
+    # plateau du haut : lignes identiques à celle de alpha max
+    n, top = len(alphas), code[-1]
+    i = n - 1
+    while i > j and np.sum((code[i - 1] != top) & (code[i - 1] >= 0) & (top >= 0)) <= tol:
+        i -= 1
+
+    haut = np.linspace(i, n - 1, min(keep, n - i)).round().astype(int)  # bas, milieu, haut
+    gardes = sorted(set(range(max(0, j - keep), i)) | set(haut))
+    return s[s.alpha.isin(alphas[gardes])]
 
 if __name__ == "__main__":
     main()
