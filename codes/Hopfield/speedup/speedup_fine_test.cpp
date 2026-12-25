@@ -545,7 +545,7 @@ int main() {
     const int P_min = 1;
     const int k_min = 1;
 
-     vector<int> sizes = {24};
+     vector<int> sizes = {32};
 
     vector<double> alpha_vals = {0.2, 0.8};
 
