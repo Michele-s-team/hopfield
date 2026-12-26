@@ -22,20 +22,20 @@ alpha_def=0.1
 beta_def=1
 
 # Figure 1 : grilles "best method" (une par beta ; BETAS_1 = None -> tous)
-N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = "max", None, 0.5, 1
+N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = 16*16, None, 0.5, 1
 # Figure 3 : speed-up vs beta, une courbe par alpha (None -> tous)
-N_3, RHO_3, ALPHAS_3 = "max", rho_def, None
+N_3, RHO_3, ALPHAS_3 = 16*16, rho_def, None
 # Figure 6 : speed-up vs rho, une courbe par alpha (None -> tous)
-N_6, BETA_6, ALPHAS_6 = "max", beta_def, None
+N_6, BETA_6, ALPHAS_6 = 16*16, beta_def, None
 # Figure 7 : temps vs non-voisins
-N_7, ALPHA_7, BETA_7 = "max", alpha_def, beta_def
+N_7, ALPHA_7, BETA_7 = 16*16, alpha_def, beta_def
 # Figure 8 : speed-up vs beta, une courbe par N (None -> tous)
 RHO_8, ALPHA_8, NS_8 = rho_def, alpha_def, None
 
 BETA_MEAN_MIN = 1.0
 
 # Cartes : une par couple de paramètres, les deux autres fixés à ces valeurs
-HEATMAP_FIXED = {"N": "max", "rho": rho_def, "alpha": alpha_def, "beta": beta_def}
+HEATMAP_FIXED = {"N": 16*16, "rho": rho_def, "alpha": alpha_def, "beta": beta_def}
 
 # Style
 COL_W = 3.4
