@@ -547,10 +547,10 @@ int main() {
 
     // ── Boundary proximity (in number of FINE cells) ──────────────────────────
 
-    const int near_rho_cells_exact = 5;
-    const int near_alpha_cells_exact = 4;
-    const int near_rho_cells_approx = 6;
-    const int near_alpha_cells_approx = 5;
+    const int near_rho_cells_exact = 2;
+    const int near_alpha_cells_exact = 2;
+    const int near_rho_cells_approx = 3;
+    const int near_alpha_cells_approx = 3;
 
     const int N_min = 16 * 16;
 
