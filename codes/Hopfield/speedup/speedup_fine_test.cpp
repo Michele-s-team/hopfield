@@ -525,7 +525,7 @@ int main() {
 
 
     const int n_threads = omp_get_max_threads();
-    const int n_copies  = (n_threads == 1) ? 1 : 25;
+    const int n_copies  = (n_threads == 1) ? 1 : 20;
 
     const string res_dir =
         "../../../results/Hopfield/speedup/";

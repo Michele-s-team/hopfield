@@ -545,7 +545,7 @@ def trim_plateau(s, method, keep=3, tol=1):
     while i > j and np.sum((code[i - 1] != top) & (code[i - 1] >= 0) & (top >= 0)) <= tol:
         i -= 1
 
-    haut = np.linspace(i, n - 1, min(keep, n - i)).round().astype(int)  # bas, milieu, haut
+    haut = range(i, min(i + keep, n))  # les 3 plus bas du plateau du haut
     gardes = sorted(set(range(max(0, j - keep), i)) | set(haut))
     return s[s.alpha.isin(alphas[gardes])]
 
