@@ -19,9 +19,9 @@ SUMMARY_NAME = "summary.csv"
 
 rho_def = 0.5
 alpha_def=0.1
-beta_def=1
+beta_def=10
 
-DEFAULT_ALPHA_LIST = [0.05, 0.1, 0.15, 0.3, 0.5, 0.75]
+DEFAULT_ALPHA_LIST = [0.01, 0.05, 0.1, 0.15, 0.3, 0.5, 0.75]
 alpha_list = list(DEFAULT_ALPHA_LIST)
 
 # Figure 1 : grilles "best method" (une par beta ; BETAS_1 = None -> tous)
@@ -171,6 +171,10 @@ def decide(df, bad):
 
     c_ov, c_ne = time_cols("bitwise")
     df["bitwise_neighbors_used"] = df[c_ne].notna() & (df[c_ov].isna() | (df[c_ne] <= df[c_ov]))
+
+    for k in KINDS:
+        meth = df[f"method_classic_{k}"]
+        df[f"classic_{k}_overlaps_used"] = np.where(meth == "", np.nan, meth == "overlaps")
     return df
 
 
