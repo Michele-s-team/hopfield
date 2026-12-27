@@ -478,6 +478,10 @@ INPUT ./pictures/time_total_vs_N_ising.pdf
 INPUT ./pictures/time_total_vs_N_ising.pdf
 INPUT ./pictures/time_total_vs_N_ising.pdf
 INPUT ./pictures/time_total_vs_N_ising.pdf
+INPUT ./pictures/magnetization_bits_vs_indep_N4096.pdf
+INPUT ./pictures/magnetization_bits_vs_indep_N4096.pdf
+INPUT ./pictures/magnetization_bits_vs_indep_N4096.pdf
+INPUT ./pictures/magnetization_bits_vs_indep_N4096.pdf
 INPUT ./Spinglass.tex
 INPUT ./Spinglass.tex
 INPUT ./Spinglass.tex
@@ -520,6 +524,7 @@ INPUT ./supp_info.out
 INPUT ./supp_info.out
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx9.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb
+INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmex7.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb
 INPUT /usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb

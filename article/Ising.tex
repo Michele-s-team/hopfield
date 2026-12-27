@@ -190,3 +190,17 @@ The speedup factor lies between 20 and 45, which is a substantial performance in
 The increase seems to be uncorrelated with the size of the system. In theory, the speedup factor can even be larger than 64, as the structural optimization alone can potentially yield a speedup of 64 by itself, as it enables us to make 64 realizations evolve in parallel. However, this structural optimization comes with the cost of creating and storing the bitwise objects used to parallelize the evolution, thus reducing the net performance improvement.\\
 The Subfigure~(\subref{fig:sweep_time_vs_N_ising}) shows that the time required grows proportionally to the system size for both implementation. The complexity of the bitwise implementation thus seems to be $\mathcal{O}\left(N_\text{sweeps} \cdot  N \cdot \langle n_\text{neighbor} \rangle \right)$.
 It must be noted that, while we here measure an increase in the speed of the code for a fixed number of outputs, the true advantage of the bitwise implementation is to produce more independent results within the same computational time.
+
+This problem already arises for the Ising model: even with independent random initial conditions, the replicas are updated with the same random numbers, which may correlate them.
+
+To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision. \noteBastien{le test proposé par mail diverge pour ising car les réalisations sont correlées}
+\subsection{Independence of the replicas}
+\label{subsec:indep_ising}
+\nolinenumbers
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N4096.pdf}
+\caption{Phase diagram of the Ising 2D model obtained from $R=50$ independent simulations of $n_\text{bits}$ replicas each, obtained from both the independent replicas reference and the bitwise arithmetic, where the RNG is shared among replicas. The difference (right axis) is expressed in unit of $\sigma_\Delta$, the uncertainty on the difference.}
+\label{fig:phase_diagram_ising}
+\end{figure}
+\linenumbers

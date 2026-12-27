@@ -1,27 +1,16 @@
 \section{Results}\label{sec:results}
-\noteBastien{les plots sont encore temporaires}
-\subsection{Independence of the realizations}
+\subsection{Independence of the replicas}
 \label{subsec:independence}
-Because all replicas share the same sequence of random numbers, their evolutions are not independent a priori. This problem already arises for the Ising model: even with independent random initial conditions, the replicas are updated with the same random numbers, which may correlate them.
-
-To test this, we compared the variance of the replica-averaged root-mean-square magnetization, estimated over $R=\ldots$ independent runs, between simulations in which the replicas share the random numbers and simulations in which each replica uses an independent stream. The test was carried out near $T_c$, where critical slowing down makes correlations most consequential (and at $T=\ldots$, where the escape condition is most often satisfied). As shown in Fig.~\ref{fig:phase_diagram_ising}, the two variances agree within statistical errors, so that no correlation between replicas is detectable at our level of precision. \noteBastien{le test proposé par mail diverge pour ising car les réalisations sont correlées}
-
-\nolinenumbers
-\begin{figure}[H]
-\centering
-\includegraphics[width=\columnwidth]{magnetization_bits_vs_indep_N4096.pdf}
-\caption{Phase diagram of the Ising 2D model obtained from $R=50$ independent simulations of $n_\text{bits}$ replicas each, obtained from both the independent replicas reference and the bitwise arithmetic, where the RNG is shared among replicas. The difference (right axis) is expressed in unit of $\sigma_\Delta$, the uncertainty on the difference.}
-\label{fig:phase_diagram_ising}
-\end{figure}
-\linenumbers
-
-In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case. The same test, performed at $\beta=5$, again showed no detectable difference between the two variances.
+Because all replicas share the same sequence of random numbers, their evolutions are not independent a priori and some correlations may arise. We show in \ref{S-subsec:indep_ising} how those induced correlations translate in the case of the Ising model. In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case, where the energy landscape is the same across all replicas. To quantify those correlations, we perform two sets of $R=50$ independent realizations. The first set is run using the bitwise shared random numbers method, and the second set is a control set ran using an independent sequence of random numbers for each of the $n_\text{bits}$ replicas in every realization. We choose as an observable the value of the maximum overlap $m^*$ after $N_\text{sweeps}=...$ sweep for various couples $(\alpha, \beta)$.We thus obtain two sets of values,
+$\{m^{*,\mathrm{bits}}_i\}_{i=0}^{n_\mathrm{bits}-1}$ and
+$\{m^{*,\mathrm{ref}}_i\}_{i=0}^{n_\mathrm{ref}-1}$,
+and perform an $F$-test~\cite{} \noteBastien{ref ici} on these two sets. We show the results of this test in Figure~\ref{fig:indep_hopfield}.
 \nolinenumbers
 \begin{figure}[htpb]
 \centering
-\includegraphics[width=\columnwidth]{rho_am_vs_alpha_beta20_N100}
-\caption{\noteBastien{PLACEHOLDER, cleaner fig soon}. Estimated mean correlation $\rho$ between the $n_\text{bits}$ bitwise replicas as a function of the load $\alpha$, for a Hopfield network of $N = 32\times32$ spins. $\rho$ is obtained from the ratio $V/V_0$ of the observed variance of the replica-averaged $m^*$ to the variance expected for independent replicas, using $R=50$ independent runs per point. The estimated mean correlation obtained in the case of the independent replicas is shown as a reference.}
-\label{fig:rho_indep_hopfield}
+\includegraphics[width=\columnwidth]{ftest_am_stacked_N1024.pdf}
+\caption{Estimated mean correlation $\rho$ between the $n_\text{bits}$ bitwise replicas as a function of the load $\alpha$, for a Hopfield network of $N = 32\times32$ spins. $\rho$ is obtained from the ratio $V/V_0$ of the observed variance of the replica-averaged $m^*$ to the variance expected for independent replicas, using $R=50$ independent runs per point. The estimated mean correlation obtained in the case of the independent replicas is shown as a reference.}
+\label{fig:indep_hopfield}
 \end{figure}
 \linenumbers
 \FloatBarrier
@@ -38,16 +27,6 @@ In the case of the Hopfield model, each replica stores its own set of random pat
 
 \FloatBarrier
 \subsection{Performance test - Speedup}
-
-\nolinenumbers
-\begin{figure}[htbp]
-\centering
-
-\includegraphics[width=\columnwidth]{speedup_best_indep_vs_beta_alpha.pdf}
-\caption{PLACEHOLDER}
-\label{fig:speedup_beta_alpha}
-\end{figure}
-\linenumbers
 
 
 \nolinenumbers
