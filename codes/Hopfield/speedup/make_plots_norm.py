@@ -21,12 +21,15 @@ rho_def = 0.5
 alpha_def=0.1
 beta_def=1
 
+DEFAULT_ALPHA_LIST = [0.05, 0.1, 0.15, 0.3, 0.5, 0.75]
+alpha_list = list(DEFAULT_ALPHA_LIST)
+
 # Figure 1 : grilles "best method" (une par beta ; BETAS_1 = None -> tous)
 N_1, BETAS_1, RHO_MIN_1, RHO_MAX_1 = "max", None, 0.5, 1
 # Figure 3 : speed-up vs beta, une courbe par alpha (None -> tous)
-N_3, RHO_3, ALPHAS_3 = "max", rho_def, None
+N_3, RHO_3, ALPHAS_3 = "max", rho_def, alpha_list
 # Figure 6 : speed-up vs rho, une courbe par alpha (None -> tous)
-N_6, BETA_6, ALPHAS_6 = "max", beta_def, None
+N_6, BETA_6, ALPHAS_6 = "max", beta_def, alpha_list
 # Figure 7 : temps vs non-voisins
 N_7, ALPHA_7, BETA_7 = "max", alpha_def, beta_def
 # Figure 8 : speed-up vs beta, une courbe par N (None -> tous)
@@ -102,6 +105,18 @@ def subtract_init_times(df_run, df_init, tcols):
     return merged.drop(columns=[f"{c}_init" for c in tcols] + ["_rho_key", "_alpha_key"])
 
 
+def set_alpha_min_first(alphas, base_list=DEFAULT_ALPHA_LIST):
+    """Place le min des alpha disponibles en tête de alpha_list (sans doublon)."""
+    global alpha_list
+    s = pd.Series(list(alphas), dtype=float).dropna()
+    if s.empty:
+        alpha_list = list(base_list)
+        return alpha_list
+    alpha_min = float(s.min())
+    rest = [a for a in base_list if not np.isclose(float(a), alpha_min)]
+    alpha_list = [alpha_min] + rest
+    return alpha_list
+
 def load(paths, init_path):
     """Temps par sweep, une ligne par point (médiane sur les fichiers)."""
     tcols = [c for m in METHODS for c in time_cols(m)]
@@ -128,6 +143,9 @@ def load(paths, init_path):
     bad = g[[f"bad_{c}" for c in tcols]].max()
     out["n_rows"] = g.size()["size"]
     out["sources"] = g["source"].agg(lambda s: "+".join(sorted(set(s))))["source"]
+
+    set_alpha_min_first(full["alpha"])
+
     return out, bad
 
 
@@ -163,3 +181,5 @@ def write_summary(df, path):
     order += ["best_method", "speedup_indep", "speedup_shared", "n_rows", "sources"]
     df[order].to_csv(path, index=False)
     print(f"  -> {path} ({len(df)} cells)")
+
+

@@ -517,7 +517,7 @@ def main():
         WRITE_PNG, KEEP_BEST = a.png, a.keep_best
         set_style(not a.no_tex)
         figures(df, a.out)
-        figures_betamean(df, a.out)
+        #figures_betamean(df, a.out)
 
 
 def trim_plateau(s, method, keep=3, tol=1):

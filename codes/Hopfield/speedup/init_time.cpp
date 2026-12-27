@@ -129,34 +129,58 @@ static vector<double> make_mixed_grid(double lo, double hi) {
 int main() {
     // ── Scanned parameters ────────────────────────────────────────────────────
     const int P_min = 1, k_min = 1;   // à ajuster
-    vector<int>    sizes        = {16, 20, 24, 28, 32};
-    vector<double> alpha_vals = make_mixed_grid(0.001, 1.0);
-    vector<double> rho_vals   = make_mixed_grid(0.001, 1.0);
+      vector<int> sizes = {16, 20, 24, 28, 32};
+
+    vector<double> alpha_vals =
+        {0.001, 0.002, 0.003, 0.005, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 
+            0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75};
+
+    vector<double> rho_vals =
+         {0.001, 0.002, 0.003, 0.005, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 
+            0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1};
+
     vector<double> temperatures = {1}; // no need for a loop on T as the init doesn't depend on it
 
     const int    N_sweeps = 0;
     const int    n_rep = 9;
 
-    const string out_path = "../../../results/Hopfield/speedup/init_times.csv";
+    const string out_path = "../../../results/Hopfield/speedup/init_times_new.csv";
 
     struct Job { int L; double alpha, temperature, rho; int run; int N_sweeps; };
     vector<Job> jobs;
     int run = 0;
 
-for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
-    const int L = *it;
-    const int N = L * L;
+    for (auto it = sizes.rbegin(); it != sizes.rend(); ++it) {
+        const int L = *it;
+        const int N = L * L;
 
-    for (double alpha : alpha_vals) {
-        if (int(round(N * alpha)) < P_min) continue;      // P trop petit pour cette taille
-        for (double T : temperatures) {
-            for (double rho : rho_vals) {
-                if (int(round(N * rho)) < k_min) continue; // k trop petit pour cette taille
-                jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
+        for (double alpha : alpha_vals) {
+            if (int(round(N * alpha)) < P_min) continue;      // P trop petit pour cette taille
+            for (double T : temperatures) {
+                for (double rho : rho_vals) {
+                    if (int(round(N * rho)) < k_min) continue; // k trop petit pour cette taille
+                    jobs.push_back({L, alpha, T, rho, ++run, N_sweeps});
+                }
             }
         }
     }
-}
+
+     stable_sort(
+        jobs.begin(),
+        jobs.end(),
+        [](const Job& a, const Job& b) {
+            if (a.L != b.L)
+                return a.L < b.L;
+
+            if (a.alpha != b.alpha)
+                return a.alpha > b.alpha;
+
+            if (a.rho != b.rho)
+                return a.rho < b.rho;
+
+            return a.run < b.run;
+        }
+    );
 
     const int nb_runs = jobs.size();
 
