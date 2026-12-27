@@ -264,7 +264,7 @@ SHIFT_TICKS = 2                # décalage global des axes 0 (en ticks)
 PAD_BOT_TICKS = 1.5             # ticks supplémentaires tout en bas
 PAD_TOP_TICKS = 1.5              # ticks supplémentaires tout en haut
 PAD_TOP_TICKS_F = 2     
-GRAD_OFFSETS = (-2, -1, 1, 2)  # les 4 ticks les plus proches de chaque 0
+GRAD_OFFSETS = (-3, -2, -1, 1, 2, 3)  # les 4 ticks les plus proches de chaque 0
 INCHES_PER_TICK = 0.14         # hauteur physique par tick (ajuste pour zoomer/dézoomer)
 
 BETA_COLORS = {
@@ -414,7 +414,7 @@ def stacked_rho(data, N, output_dir):
                       fillstyle="none", ms=MS, label=STYLE[m][0])
                for m in STYLE if m in data]
 
-    stacked_figure(N, betas, curves_of, r"$\rho$ (décalé par $\beta$)",
+    stacked_figure(N, betas, curves_of, r"$\rho$",
                    f"rho_{OBS}_stacked_N{N}", handles, output_dir)
 
 # ============================================================
@@ -499,7 +499,7 @@ def _plot_ftest_on_ax(ax, tab, beta, N, show_ylabel=True, show_legend=False):
     ax.axvline(ALPHA_C, color="0.4", lw=0.8, ls="--", zorder=0)
     ax.set_xlabel(r"$\alpha$")
     if show_ylabel:
-        ax.set_ylabel(r"$\hat\rho_F = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
+        ax.set_ylabel(r"$\hat C = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
     #add_alpha_c_axis(ax)
     ax.set_title(rf"$\beta = {beta:g}$", fontsize=7, pad=3)
@@ -583,7 +583,7 @@ def stacked_ftest(tab, N, output_dir):
     ]
     stacked_figure(
         N, betas, curves_of,
-        r"$\hat\rho_F$ (décalé par $\beta$)",
+        r"$\hat C$",
         f"ftest_{OBS}_stacked_N{N}", handles, output_dir,
         GAP_TICKS=GAP_TICKS_F,
         PAD_TOP_TICKS= PAD_TOP_TICKS_F,
@@ -641,7 +641,7 @@ def make_ftest_overlay_figure(tab, betas, N, output_dir):
     #ax.axvline(ALPHA_C, color="0.4", lw=0.8, ls="--", zorder=0)
 
     ax.set_xlabel(r"$\alpha$")
-    ax.set_ylabel(r"$\hat\rho_F = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
+    ax.set_ylabel(r"$\hat C = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
     #add_alpha_c_axis(ax)
 
@@ -741,7 +741,7 @@ def make_ftest_figure(tab, beta, N, output_dir):
     #ax.axvline(ALPHA_C, color="0.4", lw=0.8, ls="--", zorder=0)
 
     ax.set_xlabel(r"$\alpha$")
-    ax.set_ylabel(r"$\hat\rho_F = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
+    ax.set_ylabel(r"$\hat C = (V_{\mathrm{bits}}/V_{\mathrm{ref}} - 1)/%d$" % (N_REP - 1))
     ax.xaxis.set_minor_locator(AutoMinorLocator(2))
 
     #add_alpha_c_axis(ax)
