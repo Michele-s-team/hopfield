@@ -242,6 +242,7 @@ This bound only depends on the architecture of the network, and is generally muc
 We call this new threshold $\Delta_k^\text{esc}$. It is typically smaller than the worst-case one since the couplings $G_{ki}$ are rarely of order $p$. Lowering the escape threshold makes the escape condition trigger more often, making the algorithm faster. The probability of an escape can be approximated as
 \begin{equation}
     P_{\text{esc},k}=P\left(q \geq \Delta_k^\text{esc}\right) \sim e^{-2 \beta \frac{n_k}{N} \sqrt{\frac{2\alpha N}{\pi}}},
+\label{eq:flip_escape_condition_hopfield}
 \end{equation}
 where $n_k$ is the degree of spin $k$. The detailed calculations are presented in \ref{S-sec:escape} of the Supplementary material. The probability of escape decreases with the size of the network, its density and the number of stored patterns, and increases with temperature, as might be expected.
 
