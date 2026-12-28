@@ -27,6 +27,8 @@ TITLE_VALUES = {}  # paramètres fixés de la figure en cours
 V_STRETCH = 1.1  # 1 = hauteur actuelle
 SHOW_CLASSIC = True  # modifié automatiquement par le décorateur
 
+# Affichage : L = sqrt(N) partout (les données et les noms de fichiers gardent N)
+norm.PRETTY["N"] = r"$L$"
 norm.PRETTY["k"] = r"$k = (N-1)\rho$"
 
 
@@ -108,6 +110,8 @@ def fmt_val(v):
 
 def fmt_param(name, val):
     lbl = pretty(name)
+    if name == "N":  # affiché comme L
+        val = np.sqrt(val)
     if lbl.startswith("$") and lbl.endswith("$"):
         return f"{lbl[:-1]} = {val:g}$"
     return f"{lbl} = {val:g}"
@@ -167,8 +171,7 @@ def drill(df, specs):
 
 def param_groups(df, col, values):
     avail = sorted(df[col].dropna().unique()) if values is None else sorted({snap(df, col, v) for v in values})
-    label = lambda v: fmt_param("$L$", np.sqrt(v)) if col == "N" else fmt_param(col, v)
-    return [(label(v), select(df, {col: v})) for v in avail]
+    return [(fmt_param(col, v), select(df, {col: v})) for v in avail]
 
 
 def make_pivot(sub, x, y, zcol):
@@ -206,6 +209,8 @@ def thin_labels(values, max_labels):
 
 
 def grid_axes(ax, X, Y, x, y, max_x=9, max_y=10):
+    X = np.sqrt(X) if x == "N" else X  # graduations en L
+    Y = np.sqrt(Y) if y == "N" else Y
     ax.set_xlim(-0.5, len(X) - 0.5)
     ax.set_ylim(-0.5, len(Y) - 0.5)
     ax.set_xticks(np.arange(len(X)))
@@ -456,10 +461,10 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
         ax.xaxis.set_major_locator(ticker.FixedLocator([t for t in ticks if lo <= t <= hi]))
         ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
         ax.xaxis.set_minor_locator(ticker.NullLocator())
-        ax.grid(True, lw=0.3, alpha=0.4)
+        #ax.grid(True, lw=0.3, alpha=0.4)
 
-    if zcol == "speedup_indep":
-        ax.set_ylim(bottom=0.95)
+    ymin = np.nanmin([s.groupby(x)[zcol].agg(norm.AGG).min() for _, s in groups])
+    ax.set_ylim(bottom=0.75 * ymin)
 
     def key(marker, mfc="0.65", mec="none"):
         return Line2D([], [], ls="", marker=marker, ms=5, mfc=mfc, mec=mec, mew=0.9)
@@ -554,8 +559,6 @@ def figures(df, root):
     for d in (*outdirs.values(), *best.values()):
         os.makedirs(d, exist_ok=True)
 
-    norm.PRETTY["k"] = r"$k = (N-1)\rho$"
-
     def pick(specs):
         TITLE_VALUES.clear()
         try:
@@ -590,11 +593,13 @@ def figures(df, root):
 
     # 3, 6, 8. Familles de courbes (lecture dynamique de norm.alpha_list)
     alpha_dynamic = list(norm.alpha_list)
+    multi_n = [("alpha", norm.HEATMAP_FIXED["alpha"]), ("beta", norm.HEATMAP_FIXED["beta"])]
     for fixed, gcol, gvals, xcol, stem in (
         ([("N", norm.N_3), ("rho", norm.RHO_3)], "alpha", alpha_dynamic, "beta", "speedup_vs_beta_alphas"),
         ([("N", norm.N_6), ("beta", norm.BETA_6)], "alpha", alpha_dynamic, "rho", "speedup_vs_rho_alphas"),
         ([("rho", norm.RHO_8), ("alpha", norm.ALPHA_8)], "N", norm.NS_8, "beta", "speedup_vs_beta_N"),
-        ([("alpha", norm.HEATMAP_FIXED["alpha"]), ("beta", norm.HEATMAP_FIXED["beta"])], "N", None, "k", "speedup_vs_k_N"),
+        (multi_n, "N", None, "rho", "speedup_vs_rho_N"),  # version de base
+        (multi_n, "N", None, "k", "speedup_vs_k_N"),      # en fonction du nombre de voisins
     ):
         v, s = pick(fixed)
         if v:
@@ -612,6 +617,7 @@ def figures(df, root):
             xk, yk = (y, x) if ((x, y) != ("rho", "alpha") and s[y].nunique() > s[x].nunique()) else (x, y)
             for k in norm.KINDS:
                 heatmap(s, xk, yk, f"speedup_{k}", f"speedup_{k}_{xk}_{yk}_{tag(**v)}", lab[k], outdirs[k])
+
 
 def figures_betamean(df, root):
     """Versions moyennées sur beta >= BETA_MEAN_MIN des figures à beta fixé."""
@@ -648,8 +654,8 @@ def figures_betamean(df, root):
         if v:
             s = s[s.rho.between(norm.RHO_MIN_1, norm.RHO_MAX_1)]
             for m in norm.METHODS:
-                s = trim_plateau(s, m)
-                symbol_map(s, "rho", "alpha", m, name, best[m])
+                name = f"best_algo_{m}_alpha_rho_{tag(N=v['N'])}{end}"
+                symbol_map(trim_plateau(s, m), "rho", "alpha", m, name, best[m])
 
     alpha_dynamic = list(norm.alpha_list)
     for fixed, gcol, gvals, stem in (
