@@ -513,31 +513,32 @@ def nonneighbor_plot(df, method, N, alpha, beta, name, outdir):
         print(f"  [fit {method}] ordonnée à l'origine négative ou nulle : a = {a:.4g}")
 
 
-def trim_plateau(s, method, keep=3, tol=1):
-    """Aux petits alpha, là où la frontière en rho ne bouge pas : ne garde que les `keep` plus hauts."""
+def trim_plateau(s, method):
+    """Si au moins 3 alpha successifs (en bas ou en haut) ont strictement la même frontière, n'en garde que 2."""
     c_ov, c_ne = norm.time_cols(method)
-    ov, ne, bit = (make_pivot(s, "rho", "alpha", c) for c in (c_ov, c_ne, "bitwise_neighbors_used"))
     alphas = np.sort(s.alpha.unique())
     rhos = np.sort(s.rho.unique())
-    ov, ne, bit = (p.reindex(index=alphas, columns=rhos).to_numpy(float) for p in (ov, ne, bit))
+    ov, ne = (make_pivot(s, "rho", "alpha", c).reindex(index=alphas, columns=rhos).to_numpy(float)
+              for c in (c_ov, c_ne))
 
-    ov_wins = np.isfinite(ov) & (~np.isfinite(ne) | (ov <= ne))
-    code = 2 * ov_wins + (bit >= 0.5)
+    code = (np.isfinite(ov) & (~np.isfinite(ne) | (ov <= ne))).astype(int)
     code[~np.isfinite(ov) & ~np.isfinite(ne)] = -1
 
-    ref, j = code[0], 1
-    while j < len(alphas) and np.sum((code[j] != ref) & (code[j] >= 0) & (ref >= 0)) <= tol:
-        j += 1
+    n = len(alphas)
+    low = 1  # nombre de lignes identiques en bas
+    while low < n and np.array_equal(code[low], code[0]):
+        low += 1
+    high = 1  # nombre de lignes identiques en haut
+    while high < n and np.array_equal(code[n - 1 - high], code[-1]):
+        high += 1
 
-    n, top = len(alphas), code[-1]
-    i = n - 1
-    while i > j and np.sum((code[i - 1] != top) & (code[i - 1] >= 0) & (top >= 0)) <= tol:
-        i -= 1
+    drop = set()
+    if low >= 3:
+        drop |= set(range(low - 2))            # garde les 2 plus hautes du bas
+    if high >= 3:
+        drop |= set(range(n - high + 2, n))    # garde les 2 plus basses du haut
 
-    haut = range(i, min(i + keep, n))
-    gardes = sorted(set(range(max(0, j - keep), i)) | set(haut))
-    return s[s.alpha.isin(alphas[gardes])]
-
+    return s[s.alpha.isin([a for k, a in enumerate(alphas) if k not in drop])]
 
 # ---------------------------------------------------------------------------
 # FIGURES
@@ -639,7 +640,8 @@ def figures_betamean(df, root):
         if v:
             s = s[s.rho.between(norm.RHO_MIN_1, norm.RHO_MAX_1)]
             for m in norm.METHODS:
-                symbol_map(trim_plateau(s, m), "rho", "alpha", m, f"best_algo_{m}_alpha_rho_N{v['N']:g}{end}", best[m])
+                s = trim_plateau(s, m)
+                symbol_map(s, "rho", "alpha", m, name, best[m])
 
     alpha_dynamic = list(norm.alpha_list)
     for fixed, gcol, gvals, stem in (
