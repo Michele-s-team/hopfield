@@ -165,7 +165,8 @@ def drill(df, specs):
 
 def param_groups(df, col, values):
     avail = sorted(df[col].dropna().unique()) if values is None else sorted({snap(df, col, v) for v in values})
-    return [(fmt_param(col, v), select(df, {col: v})) for v in avail]
+    label = lambda v: fmt_param("$L$", np.sqrt(v)) if col == "N" else fmt_param(col, v)
+    return [(label(v), select(df, {col: v})) for v in avail]
 
 
 def make_pivot(sub, x, y, zcol):
