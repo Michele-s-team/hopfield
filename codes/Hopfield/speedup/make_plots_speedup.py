@@ -27,6 +27,8 @@ TITLE_VALUES = {}  # paramètres fixés de la figure en cours
 V_STRETCH = 1.1  # 1 = hauteur actuelle
 SHOW_CLASSIC = True  # modifié automatiquement par le décorateur
 
+norm.PRETTY["k"] = r"$k = (N-1)\rho$"
+
 
 def with_and_without_classic(plot):
     """Trace la figure avec puis sans le codage de la méthode classique."""
@@ -552,6 +554,8 @@ def figures(df, root):
     for d in (*outdirs.values(), *best.values()):
         os.makedirs(d, exist_ok=True)
 
+    norm.PRETTY["k"] = r"$k = (N-1)\rho$"
+
     def pick(specs):
         TITLE_VALUES.clear()
         try:
@@ -590,10 +594,13 @@ def figures(df, root):
         ([("N", norm.N_3), ("rho", norm.RHO_3)], "alpha", alpha_dynamic, "beta", "speedup_vs_beta_alphas"),
         ([("N", norm.N_6), ("beta", norm.BETA_6)], "alpha", alpha_dynamic, "rho", "speedup_vs_rho_alphas"),
         ([("rho", norm.RHO_8), ("alpha", norm.ALPHA_8)], "N", norm.NS_8, "beta", "speedup_vs_beta_N"),
-        ([("alpha", norm.HEATMAP_FIXED["alpha"]), ("beta", norm.HEATMAP_FIXED["beta"])], "N", None, "rho", "speedup_vs_rho_N"),
+        ([("alpha", norm.HEATMAP_FIXED["alpha"]), ("beta", norm.HEATMAP_FIXED["beta"])], "N", None, "k", "speedup_vs_k_N"),
     ):
         v, s = pick(fixed)
         if v:
+            if xcol == "k":  # abscisse = nombre de voisins
+                s = s.assign(k=(s["N"].astype(float) - 1) * s["rho"].astype(float))
+                s = s[s["k"] >= 0.99]  # k >= 1, avec une marge pour les arrondis de rho
             groups = param_groups(s, gcol, gvals)
             for k in norm.KINDS:
                 line_curves(groups, xcol, f"speedup_{k}", f"{stem}_{k}_{tag(**v)}", lab[k], outdirs[k], "viridis")
@@ -605,7 +612,6 @@ def figures(df, root):
             xk, yk = (y, x) if ((x, y) != ("rho", "alpha") and s[y].nunique() > s[x].nunique()) else (x, y)
             for k in norm.KINDS:
                 heatmap(s, xk, yk, f"speedup_{k}", f"speedup_{k}_{xk}_{yk}_{tag(**v)}", lab[k], outdirs[k])
-
 
 def figures_betamean(df, root):
     """Versions moyennées sur beta >= BETA_MEAN_MIN des figures à beta fixé."""
