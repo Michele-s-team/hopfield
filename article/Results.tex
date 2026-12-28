@@ -1,17 +1,18 @@
 \section{Results}\label{sec:results}
 \subsection{Independence of the replicas}
 \label{subsec:independence}
-\nolinenumbers
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{ftest_am_stacked_N1024.pdf}
-\caption{Estimated mean pairwise correlation $\hat C$ induced by shared random numbers between the $n_\text{bits}$ bitwise replicas, as a function of the load $\alpha$, for various temperature regimes, in a Hopfield network of $N = 32 \times 32$ spins ($R=50$ runs per set). Curves are vertically offset for clarity; dotted lines mark $\hat C = 0$ for each $\beta$. Error bars are 95\% confidence intervals. Filled symbols indicate that, under $H_0$ ($C = 0$), the probability of observing a correlation at least this large is below 0.05.}
-\label{fig:indep_hopfield}
-\end{figure}
-\linenumbers
 Because all replicas share the same sequence of random numbers, their evolutions are not independent a priori and some correlations may arise. We show in \ref{S-subsec:indep_ising} how those induced correlations translate in the case of the Ising model. In the case of the Hopfield model, each replica stores its own set of random patterns, so that the replicas evolve in different energy landscapes and are coupled only through the shared noise; correlations are therefore expected to be weaker than in the Ising case, where the energy landscape is the same across all replicas. To quantify these correlations, we perform two sets of $R=50$ independent runs, each with $n_\text{bits}$ replicas. The first set uses the bitwise shared random number method, while the second, the reference set, uses an independent random number sequence for each replica. As our observable, we choose the maximum overlap $m^*$, averaged over sweeps once it has reached a stationary value, for various pairs $(\alpha, \beta)$. For each run $r$, we average it over the replicas
   $\overline{m^*}_r = \frac{1}{n_\text{bits}} \sum_{i=0}^{n_\text{bits}-1} m^*_{r,i}, \qquad r = 1, \dots, R.$
 Let $V_\text{bits}$ and $V_\text{ref}$ be the sample variances of $\overline{m^*}_r$ over the runs of each set. If each $m^*_{r,i}$ has variance $\sigma^2$, the replicas being independent in the reference set and having a mean pairwise correlation $C$ in the bitwise set, the expected values of these variances are
+\nolinenumbers
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{ftest_am_stacked_N1024.pdf}
+\caption{Estimated mean pairwise correlation $\hat C$ induced by shared random numbers between the $n_\text{bits}$ bitwise replicas, as a function of the load $\alpha$, for various temperature regimes, in a Hopfield network of $N = 32 \times 32$ spins ($R=50$ runs per set). Curves are vertically offset for clarity. Error bars are 95\% confidence intervals. Points are filled when, under $H_0$ ($C = 0$), the probability of observing a correlation at least this large is below 0.05.}
+\label{fig:indep_hopfield}
+\end{figure}
+\linenumbers
+
 \begin{equation*}
   \mathbb{E}[V_\text{ref}] = \frac{\sigma^2}{n_\text{bits}}, \qquad \mathbb{E}[V_\text{bits}] = \frac{\sigma^2}{n_\text{bits}}\left[1 + (n_\text{bits}-1)\,C\right].
 \end{equation*}
@@ -19,9 +20,12 @@ This yields the following estimator of $C$:
 \begin{equation*}
    F = \frac{V_\text{bits}}{V_\text{ref}}, \qquad \hat{C} = \frac{F-1}{n_\text{bits}-1}.
 \end{equation*}
-Assuming that $\overline{m^*}_r $ is Gaussian in both sets (which is provided by the number of independent runs), we perform a one-sided $F$-test~\cite{} \noteBastien{ref ici} of $H_0: C=0$ against $H_1: C>0$. The results are shown in Figure~\ref{fig:indep_hopfield}.
-We show that the correlations induced by the shared random number sequence are statistically undistinguishable from zero in all regimes $(\alpha, \beta)$ except at high temperature and low pattern load, where it is more likely to reach the flip escape condition \ref{eq:flip_escape_condition_hopfield}, thus provoking energetically unfavourable flips in all replicas so that the shared random numbers have a stronger influence on the dynamics of all replicas.
 
+
+
+Assuming that $\overline{m^*}_r $ is Gaussian in both sets (which is provided by the number of independent runs), we perform a one-sided $F$-test~\cite{} \noteBastien{ref ici} of $H_0: C=0$ against $H_1: C>0$. The results are shown in Figure~\ref{fig:indep_hopfield}.
+
+We show that the correlations induced by the shared random number sequence are statistically undistinguishable from zero in all regimes $(\alpha, \beta)$ except at high temperature and low pattern load, where it is more likely to reach the flip escape condition \ref{eq:flip_escape_condition_hopfield}, thus provoking energetically unfavourable flips in all replicas so that the shared random numbers have a stronger influence on the dynamics and positively correlate the replicas.
 
 \subsection{Performance test - Comparison of the two algorithms}
 \nolinenumbers

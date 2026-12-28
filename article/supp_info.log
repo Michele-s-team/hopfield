@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  27 DEC 2026 21:42
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.4)  28 DEC 2026 00:42
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1137,7 +1137,7 @@ Package rerunfilecheck Info: File `supp_info.out' has not changed.
  ) 
 Here is how much of TeX's memory you used:
  38154 strings out of 476106
- 749013 string characters out of 5793933
+ 749027 string characters out of 5793933
  1960975 words of memory out of 5000000
  59293 multiletter control sequences out of 15000+600000
  589768 words of font info for 205 fonts, out of 8000000 for 9000
