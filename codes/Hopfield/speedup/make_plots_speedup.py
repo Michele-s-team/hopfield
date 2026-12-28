@@ -443,12 +443,13 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
 
     if x in ("rho", "alpha"):  # log sous x0, linéaire au-dessus
-        x0 = 0.2
-        fwd = lambda v: np.where(v < x0, np.log(np.maximum(v, 1e-12) / x0), v / x0 - 1)
-        inv = lambda u: np.where(u < 0, x0 * np.exp(np.minimum(u, 0)), x0 * (u + 1))
+        x0 = 0.05
+        k = 2.0  # étirement de la partie log (1 = actuel)
+        fwd = lambda v: np.where(v < x0, k * np.log(np.maximum(v, 1e-12) / x0), v / x0 - 1)
+        inv = lambda u: np.where(u < 0, x0 * np.exp(np.minimum(u, 0) / k), x0 * (u + 1))
         ax.set_xscale("function", functions=(fwd, inv))
         lo, hi = ax.get_xlim()
-        ticks = (0.001, 0.002, 0.01, 0.05, 0.2, 0.4, 0.6, 0.8, 1)
+        ticks = (0.001, 0.01, 0.05, 0.2, 0.4, 0.6, 0.8, 1)
         ax.xaxis.set_major_locator(ticker.FixedLocator([t for t in ticks if lo <= t <= hi]))
         ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f"{v:g}"))
         ax.xaxis.set_minor_locator(ticker.NullLocator())
