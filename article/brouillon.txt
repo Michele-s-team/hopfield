@@ -88,7 +88,7 @@ We show in \Cref{fig:phase_transition} the evolution of the error with the stora
 \nolinenumbers
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.6\columnwidth]{phase_transition.png}
+%\includegraphics[width=0.6\columnwidth]{old/phase_transition.png}
 \caption{Evolution of the error with the storage load, extracted from \cite{Sompolinsky1988}.  For this diagram, the configuration is initialized near a pattern. When the storage load exceeds $\alpha_c$, the configuration becomes totally uncorrelated with the stored patterns and the error suddenly jumps to 0.5.}
 \label{fig:phase_transition}
 \end{figure}
