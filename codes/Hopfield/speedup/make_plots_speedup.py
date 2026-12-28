@@ -443,8 +443,8 @@ def line_curves(groups, x, zcol, name, ylabel, outdir, cmap_name=None):
     ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
 
     if x in ("rho", "alpha"):  # log sous x0, linéaire au-dessus
-        x0 = 0.05
-        k = 2.0  # étirement de la partie log (1 = actuel)
+        x0 = 0.1
+        k = 1.25  # étirement de la partie log (1 = actuel)
         fwd = lambda v: np.where(v < x0, k * np.log(np.maximum(v, 1e-12) / x0), v / x0 - 1)
         inv = lambda u: np.where(u < 0, x0 * np.exp(np.minimum(u, 0) / k), x0 * (u + 1))
         ax.set_xscale("function", functions=(fwd, inv))
