@@ -808,7 +808,7 @@ int main() {
                 return a.alpha > b.alpha;
 
             if (a.rho != b.rho)
-                return a.rho < b.rho;
+                return a.rho > b.rho;
 
             return a.run < b.run;
         }

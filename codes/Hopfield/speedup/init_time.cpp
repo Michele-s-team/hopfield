@@ -170,13 +170,13 @@ int main() {
         jobs.end(),
         [](const Job& a, const Job& b) {
             if (a.L != b.L)
-                return a.L < b.L;
+                return a.L > b.L;
 
             if (a.alpha != b.alpha)
                 return a.alpha > b.alpha;
 
             if (a.rho != b.rho)
-                return a.rho < b.rho;
+                return a.rho > b.rho;
 
             return a.run < b.run;
         }
