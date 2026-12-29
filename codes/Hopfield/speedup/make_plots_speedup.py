@@ -24,7 +24,7 @@ import make_plots_norm as norm
 WRITE_PNG = False
 KEEP_BEST = False  # --keep-best : ne pas réécrire les grilles best_method
 TITLE_VALUES = {}  # paramètres fixés de la figure en cours
-V_STRETCH = 1.1  # 1 = hauteur actuelle
+V_STRETCH = 1.2  # 1 = hauteur actuelle
 SHOW_CLASSIC = True  # modifié automatiquement par le décorateur
 
 # Affichage : L = sqrt(N) partout (les données et les noms de fichiers gardent N)
@@ -69,7 +69,7 @@ def set_style(use_tex=True):
         "axes.formatter.use_mathtext": True,
         "axes.unicode_minus": False,
         "font.size": 8,
-        "axes.labelsize": 9,
+        "axes.labelsize": 9 * 1.25,
         "xtick.labelsize": 8,
         "ytick.labelsize": 8,
         "legend.fontsize": 7.5,
@@ -242,7 +242,7 @@ def symbol_map(df, x, y, method, name, outdir):
     bit_ne_wins = np.isfinite(B) & (B >= 0.5)
     bit_ov_wins = np.isfinite(B) & (B < 0.5)
 
-    W, LEG_H = norm.COL_W, 0.55
+    W, LEG_H = norm.COL_W, 0.25
     H = float(np.clip(0.13 * ny + 1.0, 2.0, 3.6)) + LEG_H
     fig, (ax, ax_leg) = plt.subplots(
         2, 1, figsize=(W, H), layout="constrained", gridspec_kw={"height_ratios": [H - LEG_H, LEG_H]}
@@ -277,14 +277,17 @@ def symbol_map(df, x, y, method, name, outdir):
     cell_boundary(ax, cls, color="0.15", lw=1.0, zorder=4)
     grid_axes(ax, col.values.astype(float), idx.values.astype(float), x, y)
 
+    def mark(marker, color, size):
+        return Line2D([], [], ls="", marker=marker, ms=size, mfc=color, mec="none")
+
     handles = [
-        (Patch(facecolor=bg, edgecolor="none"), Line2D([], [], ls="", marker=m, ms=5, mfc=c, mec=c))
+        (mark("s", bg, 11), mark(m, c, 5))  # carré de fond + symbole superposé
         for bg, m, c in ((norm.BG_NE, "s", norm.C_NE), (norm.BG_OV, "o", norm.C_OV))
     ]
     ax_leg.legend(
         handles,
         ["neighbors", "overlaps"],
-        loc="center",
+        loc="upper center",
         ncol=2,
         frameon=False,
         handlelength=1.4,
