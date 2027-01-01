@@ -8,6 +8,8 @@
  floatfix,
 ]{revtex4-2}
 
+% M please revise the english wording and phrasing with AI
+
 % --- Encoding and language ---
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -94,7 +96,16 @@
 \date{\today}
 
 \begin{abstract}
-    The Hopfield model, introduced in its now-canonical form by J.J. Hopfield in 1982, laid the foundation for an understanding of neural networks, whether they are biological or artificial. In practice, such systems typically have a complex high-dimensional free energy landscape, and the dynamics of such systems is challenging to simulate computationally. For this reason, it is essential to optimize any algorithm used to simulate such systems. In this work, we implement a bitwise Metropolis algorithm and show that its implementation can efficiently sample 64 copies of a binary system. To benchmark the method, we test it with classical network models, such as the Ising model and the Edwards-Anderson model. Then we apply the method to the dense Hopfield network for which we design a specific version of the algorithm. While the method does not provide significant gain for the dense network, we find that it gives significant gain for the diluted network, which is more biologically plausible with a higher capacity per synapse.
+    The Hopfield model, introduced
+    % M add reference
+    in its now-canonical form by J.J. Hopfield in 1982, laid the foundation for the understanding of neural networks. Such systems are endowed a complex, high-dimensional free-energy landscape, and simulating their dynamics is a computational challenge.
+    As a result, algorithmic optimization for these systems is essential.
+    Here, we propose a Metropolis algorithm based on bitwise arithmetic, and show that its implementation can efficiently sample multiple replicas of the system.
+    To benchmark the method, we test it with classical statistical-mechanics models---the Ising model and the Edwards-Anderson model of a spin glass.
+    Then we apply the method to both a sparse and a dense   Hopfield network, for which we design a specific version of the algorithm.
+    While the method does not provide significant gain for a dense network, it gives significant performance improvement for the diluted network,
+    % M this is unclear
+    which is more biologically plausible with a higher capacity per synapse.
 \end{abstract}
 %\keywords{Suggested keywords}%Use showkeys class option if keyword
 %display desired

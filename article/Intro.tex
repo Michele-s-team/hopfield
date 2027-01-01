@@ -1,10 +1,15 @@
 \section{Introduction}
 
+% M please drop this
+In October 2024, John J. Hopfield was awarded the Nobel Prize in Physics alongside Geoffrey Hinton for their
+pioneering work on artificial neural networks \cite{nobel2024physics}.
+The work of J. Hopfield laid the foundations for the development and understanding of neural networks, whether biological or artificial, and eventually influenced the field of
+% M use the acro package to define acronyms: https://ctan.org/pkg/acro
+Artificial Intelligence (AI) \cite{nobel2024physics}.
+% sign
 
- In October 2024, John J. Hopfield was awarded the Nobel Prize in Physics alongside Geoffrey Hinton for their
-pioneering work on artificial neural networks \cite{nobel2024physics}. Their work laid the foundations for the development and understanding of neural networks, whether biological or artificial, and eventually influenced the field of Artificial Intelligence (AI).
-
-Hopfield worked on an artificial neural network originally introduced independently by Shun'ichi Amari and Kaoru Nakano in 1972 \cite{Amari1972LearningPA,Nakano1972}, and by William A. Little in 1974 \cite{Little1974}. He greatly contributed to the analysis, understanding and popularization of the network in his landmark paper \textit{Neural networks and physical systems with emergent collective computational abilities} published in 1982 \cite{Hopfield1982}, so that the model was eventually named after him. The model, described in more detail in subsection \ref{subsec:hopfield_model}, has similarities with Ising or spin glass models: it is composed of a set of spins -- called neurons in the case of the Hopfield network -- $S_i \in \{-1, 1\}$ interacting with one another. Similarly to the Ising and spin glass models, the Hopfield model is also energy-based, its dynamics is an energy minimization process. What makes this model different from the other two models is that the interactions are quenched variables built from the patterns to be stored in the network. These patterns are attractors of the dynamics, which correspond to states of minima of the energy.
+% M this should not be a biography of J. Hopfield, stick to the facts rather than on the person 
+Hopfield worked on an artificial neural network originally introduced independently by Shun'ichi Amari and Kaoru Nakano \cite{Amari1972LearningPA,Nakano1972}, and by William A. Little \cite{Little1974}. He greatly contributed to the analysis, understanding and popularization of the network in his landmark paper \textit{Neural networks and physical systems with emergent collective computational abilities} published in 1982 \cite{Hopfield1982}, so that the model was eventually named after him. The model, described in more detail in subsection \ref{subsec:hopfield_model}, has similarities with Ising or spin glass models: it is composed of a set of spins -- called neurons in the case of the Hopfield network -- $S_i \in \{-1, 1\}$ interacting with one another. Similarly to the Ising and spin glass models, the Hopfield model is also energy-based, its dynamics is an energy minimization process. What makes this model different from the other two models is that the interactions are quenched variables built from the patterns to be stored in the network. These patterns are attractors of the dynamics, which correspond to states of minima of the energy.
 
 The Hopfield model provided the first simple yet powerful framework for understanding networks of interconnected neurons. It has become a reference in statistical mechanics on networks \cite{Mezard2017}. In a second paper, Hopfield showed that the same energy-based, content-addressable memory survives when the binary neurons are replaced by continuous-valued neurons with graded (sigmoidal) responses evolving in continuous time, making the model directly realizable as an analog electronic circuit and closer to biological neurons \cite{Hopfield1984}.
 
